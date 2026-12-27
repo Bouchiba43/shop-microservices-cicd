@@ -33,6 +33,51 @@ services:
         target: /run/secrets/SLACK_TOKEN
     volumes:
       - jenkins-home:/var/jenkins_home
+      - linux-agent-secret:/var/agent-secrets/linux-agent
+      - docker-agent-secret:/var/agent-secrets/docker-agent
+
+  linux-agent:
+    build:
+      context: ../agents
+      target: linux-agent
+    image: shop-linux-agent
+    restart: unless-stopped
+    init: true
+    depends_on:
+      jenkins:
+        condition: service_healthy
+    # Keep some of the PC for the rest. Lower the CPUs if the PC has fewer than 6.
+    cpus: ${LINUX_AGENT_CPUS:-6}
+    mem_limit: 4g
+    environment:
+      JENKINS_URL: http://jenkins:8080/
+      JENKINS_WEB_SOCKET: 'true'
+      JENKINS_AGENT_NAME: linux-agent
+      JENKINS_SECRET: '@/run/agent/secret'
+    volumes:
+      - linux-agent-secret:/run/agent:ro
+      - npm-cache:/home/jenkins/.npm
+
+  docker-agent:
+    build:
+      context: ../agents
+      target: docker-agent
+    image: shop-docker-agent
+    restart: unless-stopped
+    init: true
+    depends_on:
+      jenkins:
+        condition: service_healthy
+    environment:
+      JENKINS_URL: http://jenkins:8080/
+      JENKINS_WEB_SOCKET: 'true'
+      JENKINS_AGENT_NAME: docker-agent
+      JENKINS_SECRET: '@/run/agent/secret'
+    volumes:
+      - docker-agent-secret:/run/agent:ro
+      - npm-cache:/home/jenkins/.npm
+      # Uses the Docker engine of the PC: the images are built there, not in here.
+      - /var/run/docker.sock:/var/run/docker.sock
 
 secrets:
   JENKINS_ADMIN_PASSWORD:
@@ -51,3 +96,6 @@ configs:
 
 volumes:
   jenkins-home:
+  linux-agent-secret:
+  docker-agent-secret:
+  npm-cache:
