@@ -9,8 +9,8 @@ groups:
           summary: Prometheus cannot reach Jenkins
 
       - alert: JenkinsAgentOffline
-        # The Windows agent is optional, so it is normally offline
-        expr: default_jenkins_nodes_online{node!="windows-agent"} == 0
+        # The permanent agents only: the Windows agent is optional and normally off
+        expr: default_jenkins_nodes_online{node=~"linux-agent|docker-agent"} == 0
         for: 2m
         annotations:
           summary: Jenkins agent {{ $labels.node }} is offline
