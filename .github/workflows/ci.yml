@@ -38,6 +38,7 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.service }}/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       - name: Unit tests
         run: npm test
@@ -67,4 +68,5 @@ jobs:
           cache: pnpm
           cache-dependency-path: dashboard/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm build
