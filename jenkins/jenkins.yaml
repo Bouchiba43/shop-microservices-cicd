@@ -1,0 +1,70 @@
+# Configuration as Code: applied each time Jenkins starts.
+# ${...} comes from docker-compose.yml, or from /run/secrets for the passwords.
+jenkins:
+  systemMessage: CI/CD of the shop. Configured by jenkins/jenkins.yaml, not by hand.
+  # Builds run on the agents only.
+  numExecutors: 0
+  # Agents connect with WebSocket, on the web port.
+  slaveAgentPort: -1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: ${JENKINS_ADMIN_USER}
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          # Docker Hub account that receives the images
+          - key: DOCKER_NAMESPACE
+            value: ${DOCKER_NAMESPACE}
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              id: dockerhub
+              description: Docker Hub, Read & Write token
+              scope: GLOBAL
+              username: ${DOCKERHUB_USERNAME:-}
+              password: ${DOCKERHUB_TOKEN:-}
+          - string:
+              id: staging-db-password
+              description: PostgreSQL password of staging
+              scope: GLOBAL
+              secret: ${STAGING_DB_PASSWORD}
+          - string:
+              id: production-db-password
+              description: PostgreSQL password of production
+              scope: GLOBAL
+              secret: ${PRODUCTION_DB_PASSWORD}
+
+unclassified:
+  location:
+    url: ${JENKINS_URL}
+
+jobs:
+  # Created only once. The Jenkinsfile then adds its parameters and its trigger
+  # to the job, and creating it again at each start would erase them. The file is
+  # checked because Jenkins has not loaded its jobs yet at this moment.
+  - script: |
+      if (!new File(System.getenv('JENKINS_HOME'), 'jobs/shop-pipeline/config.xml').exists()) {
+        pipelineJob('shop-pipeline') {
+          description('Builds, tests, publishes and deploys the shop')
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote { url(System.getenv('PIPELINE_REPO')) }
+                  branch(System.getenv('PIPELINE_BRANCH'))
+                }
+              }
+              scriptPath('Jenkinsfile')
+            }
+          }
+        }
+      }
