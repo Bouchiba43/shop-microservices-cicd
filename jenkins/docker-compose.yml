@@ -16,6 +16,8 @@ services:
       JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
       DOCKERHUB_USERNAME: ${DOCKERHUB_USERNAME:-}
       DOCKER_NAMESPACE: ${DOCKER_NAMESPACE:-bouchibaahmed}
+      # Set by `make k8s-agents`
+      K8S_AGENTS: ${K8S_AGENTS:-false}
       PIPELINE_REPO: ${PIPELINE_REPO:-https://github.com/Bouchiba43/shop-microservices-cicd.git}
       PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
       # The default of two minutes is too slow to follow a build in Grafana.
@@ -26,6 +28,16 @@ services:
       - DOCKERHUB_TOKEN
       - STAGING_DB_PASSWORD
       - PRODUCTION_DB_PASSWORD
+    # Optional, unlike a secret, which must exist. Also files in /run/secrets.
+    configs:
+      - source: k8s-token
+        target: /run/secrets/K8S_TOKEN
+      - source: k8s-ca
+        target: /run/secrets/K8S_CA
+    networks:
+      default:
+      kubernetes:
+        aliases: [shop-jenkins]
     volumes:
       - jenkins-home:/var/jenkins_home
 
@@ -38,6 +50,19 @@ secrets:
     environment: STAGING_DB_PASSWORD
   PRODUCTION_DB_PASSWORD:
     environment: PRODUCTION_DB_PASSWORD
+
+configs:
+  # An empty file is not possible here
+  k8s-token:
+    content: ${K8S_TOKEN:-none}
+  k8s-ca:
+    content: ${K8S_CA:-none}
+
+networks:
+  # The network of the kind cluster if it is used, or else an empty network
+  kubernetes:
+    name: ${K8S_NETWORK:-shop-jenkins_kubernetes}
+    external: ${K8S_AGENTS:-false}
 
 volumes:
   jenkins-home:
