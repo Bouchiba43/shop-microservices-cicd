@@ -1,10 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { AppModule } from './app.module';
+import { HealthController } from './health.controller';
 
 async function bootstrap() {
   process.env.KAFKAJS_NO_PARTITIONER_WARNING = '1';
-  const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, {
+  const app = await NestFactory.create(AppModule);
+  const kafka = app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,
     options: {
       client: {
@@ -14,11 +16,22 @@ async function bootstrap() {
       consumer: {
         groupId: 'notification-service-group',
       },
+      // On its first start the group has no saved position. Without this it
+      // begins after the latest message and misses orders placed meanwhile.
+      subscribe: {
+        fromBeginning: true,
+      },
     },
   });
 
-  await app.listen();
-  console.log('notification-service Kafka consumer started');
+  const health = app.get(HealthController);
+  kafka.status.subscribe((status: string) => health.setKafkaStatus(status));
+
+  await app.startAllMicroservices();
+  await app.listen(process.env.PORT ?? 3004);
+  console.log(
+    'notification-service: Kafka consumer started, /health on port 3004',
+  );
 }
 
 void bootstrap();
