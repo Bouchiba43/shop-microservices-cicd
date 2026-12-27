@@ -168,3 +168,19 @@ Each protocol is chosen for a different communication need:
 | http://localhost:8081/version | Version and environment |
 
 Set `GATEWAY_PORT` to use another port. The image names in the file are placeholders until the pipeline publishes the images.
+
+## Monitoring
+
+Prometheus and Grafana watch Jenkins. Start them with:
+
+```bash
+cd monitoring && docker compose up -d
+```
+
+| Address | Content |
+|---|---|
+| http://localhost:3000 | Grafana, opens on the Jenkins dashboard (user `admin`, password `admin` unless `GRAFANA_PASSWORD` is set) |
+| http://localhost:9090/targets | `jenkins` must be UP |
+| http://localhost:9090/alerts | Jenkins down, agent offline, builds waiting too long |
+
+Prometheus reads Jenkins at `host.docker.internal:8090/prometheus/`. The build counts restart from zero when Jenkins restarts.

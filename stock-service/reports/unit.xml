@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="stock-service unit" tests="10" failures="0" errors="0" time="1.279">
+  <testsuite name="HealthController" errors="0" failures="0" skipped="0" timestamp="2026-12-27T16:53:36" time="0.599" tests="2">
+    <testcase classname="stock-service.HealthController" name="answers OK when the database responds" time="0.006">
+    </testcase>
+    <testcase classname="stock-service.HealthController" name="is unavailable when the database does not respond" time="0.006">
+    </testcase>
+  </testsuite>
+  <testsuite name="StockController" errors="0" failures="0" skipped="0" timestamp="2026-12-27T16:53:36" time="0.77" tests="8">
+    <testcase classname="stock-service.StockController" name="reserves the units when there is enough stock" time="0.005">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="refuses an order larger than the stock and says what is left" time="0.001">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="reports a product that is out of stock as insufficient, not missing" time="0.001">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="refuses an unknown product" time="0.001">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="refuses a quantity of 0 without touching the stock" time="0.001">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="refuses a quantity of -5 without touching the stock" time="0">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="refuses a quantity of 1.5 without touching the stock" time="0.001">
+    </testcase>
+    <testcase classname="stock-service.StockController" name="accepts a product id sent as text, as gRPC does for int64" time="0.001">
+    </testcase>
+  </testsuite>
+</testsuites>

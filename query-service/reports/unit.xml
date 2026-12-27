@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="query-service unit" tests="2" failures="0" errors="0" time="0.536">
+  <testsuite name="HealthController" errors="0" failures="0" skipped="0" timestamp="2026-12-27T16:53:44" time="0.336" tests="2">
+    <testcase classname="query-service.HealthController" name="answers OK when the four services are healthy" time="0.003">
+    </testcase>
+    <testcase classname="query-service.HealthController" name="names every service that is down" time="0.005">
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="catalog-service unit" tests="2" failures="0" errors="0" time="0.702">
+  <testsuite name="HealthController" errors="0" failures="0" skipped="0" timestamp="2026-12-27T16:53:36" time="0.476" tests="2">
+    <testcase classname="catalog-service.HealthController" name="answers OK when the database responds" time="0.005">
+    </testcase>
+    <testcase classname="catalog-service.HealthController" name="is unavailable when the database does not respond" time="0.008">
+    </testcase>
+  </testsuite>
+</testsuites>
