@@ -33,6 +33,9 @@ jenkins:
           # Docker Hub account that receives the images
           - key: DOCKER_NAMESPACE
             value: ${DOCKER_NAMESPACE}
+          # Empty when Slack is not used: the pipeline then sends nothing
+          - key: SLACK_CHANNEL
+            value: ${SLACK_CHANNEL:-}
 
 credentials:
   system:
@@ -54,10 +57,19 @@ credentials:
               description: PostgreSQL password of production
               scope: GLOBAL
               secret: ${PRODUCTION_DB_PASSWORD}
+          - string:
+              id: slack-token
+              description: Slack, token of the app that posts the results
+              scope: GLOBAL
+              secret: ${SLACK_TOKEN:-}
 
 unclassified:
   location:
     url: ${JENKINS_URL}
+  slackNotifier:
+    botUser: true
+    tokenCredentialId: slack-token
+    room: ${SLACK_CHANNEL:-}
 
 jobs:
   # Created only once. The Jenkinsfile then adds its parameters and its trigger
