@@ -6,6 +6,8 @@ import { HealthController } from './health.controller';
 async function bootstrap() {
   process.env.KAFKAJS_NO_PARTITIONER_WARNING = '1';
   const app = await NestFactory.create(AppModule);
+  // Close connections and stop at once when Docker stops the container.
+  app.enableShutdownHooks();
   const kafka = app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,
     options: {
