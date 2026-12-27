@@ -1,6 +1,8 @@
 **/dist
 **/node_modules
 **/.logs
+**/reports
+**/coverage
 **/.pids
 *.log
 **/.eslintrc*

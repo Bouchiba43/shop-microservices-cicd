@@ -71,6 +71,16 @@ make clean       # Stop everything and remove dist/, .logs/, .pids/
 make dashboard   # Run only the dashboard dev server
 ```
 
+## Tests
+
+Run these inside a service folder, after `npm ci`:
+
+```bash
+npm test           # Unit tests (src/**/*.spec.ts), report in reports/unit.xml
+npm run test:e2e   # HTTP tests (test/*.e2e-spec.ts), report in reports/http.xml
+npm run test:cov   # Unit tests with coverage
+```
+
 ## Test data
 
 ### Create a product
