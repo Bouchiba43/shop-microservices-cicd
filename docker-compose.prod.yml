@@ -34,13 +34,22 @@ services:
       ZOOKEEPER_TICK_TIME: 2000
     networks:
       - backend
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
 
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: tp-kafka
     restart: unless-stopped
+    # Kafka gives up if it starts before ZooKeeper accepts connections.
     depends_on:
-      - zookeeper
+      zookeeper:
+        condition: service_healthy
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
