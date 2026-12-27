@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -33,6 +34,7 @@ interface StockServiceGrpc {
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
+  private readonly logger = new Logger(OrdersService.name);
   private stockGrpc: StockServiceGrpc;
   private stockClient: ClientGrpc;
 
@@ -62,7 +64,8 @@ export class OrdersService implements OnModuleInit {
         .pipe(
           // Without a limit, the request hangs when stock-service is down.
           timeout(STOCK_TIMEOUT_MS),
-          catchError(() => {
+          catchError((error: Error) => {
+            this.logger.error(`stock-service failed: ${error.message}`);
             throw new ServiceUnavailableException(
               'The stock service is not available',
             );
