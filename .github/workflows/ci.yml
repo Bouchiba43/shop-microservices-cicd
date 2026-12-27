@@ -41,6 +41,8 @@ jobs:
       - run: npm run build
       - name: Unit tests
         run: npm test
+      - name: HTTP tests
+        run: npm run test:e2e -- --passWithNoTests
       - name: Keep the test report
         if: always()
         uses: actions/upload-artifact@v7
