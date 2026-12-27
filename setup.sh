@@ -78,6 +78,15 @@ find_bridge() {
   fi
 }
 
+# linux-agent uses up to 6 CPUs, or LINUX_AGENT_CPUS. Docker refuses to start it
+# if the PC has fewer.
+find_agent_cpus() {
+  local wanted available
+  wanted=$(setting LINUX_AGENT_CPUS)
+  available=$(docker info --format '{{.NCPU}}')
+  printf '%s\n' "${wanted:-6}" "$available" | sort -n | head -n 1
+}
+
 check_ports() {
   local port owner busy=''
   for port in "$@"; do
@@ -99,7 +108,8 @@ start() {
   say "Settings"
   create_settings
   DOCKER_BRIDGE=$(find_bridge)
-  export DOCKER_BRIDGE
+  LINUX_AGENT_CPUS=$(find_agent_cpus)
+  export DOCKER_BRIDGE LINUX_AGENT_CPUS
   local port
   port=$(setting JENKINS_PORT)
   port=${port:-8090}
