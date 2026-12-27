@@ -1,0 +1,20 @@
+namespace: production
+
+resources:
+  - ../base
+  - namespace.yaml
+
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - APP_ENV=production
+
+patches:
+  - target:
+      kind: Service
+      name: gateway
+    patch: |-
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30084
