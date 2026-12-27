@@ -185,3 +185,19 @@ docker compose -f docker-compose.prod.yml up -d --wait
 `--wait` returns when every service is healthy. Set `GATEWAY_PORT` to use another port and `VERSION` to choose the image tag.
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
+
+## Monitoring
+
+Prometheus and Grafana watch Jenkins. Start them with:
+
+```bash
+cd monitoring && docker compose up -d
+```
+
+| Address | Content |
+|---|---|
+| http://localhost:3000 | Grafana, opens on the Jenkins dashboard (user `admin`, password `admin` unless `GRAFANA_PASSWORD` is set) |
+| http://localhost:9090/targets | `jenkins` must be UP |
+| http://localhost:9090/alerts | Jenkins down, agent offline, builds waiting too long |
+
+Prometheus reads Jenkins at `host.docker.internal:8090/prometheus/`. The build counts restart from zero when Jenkins restarts.
