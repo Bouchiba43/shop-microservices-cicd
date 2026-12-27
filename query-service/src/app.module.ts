@@ -5,6 +5,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
 import { HealthController } from './health.controller';
+import { MetricsController } from './metrics';
 
 @Module({
   imports: [
@@ -17,6 +18,6 @@ import { HealthController } from './health.controller';
     ProductsModule,
     OrdersModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MetricsController],
 })
 export class AppModule {}

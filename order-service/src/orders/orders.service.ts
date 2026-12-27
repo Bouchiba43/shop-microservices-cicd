@@ -3,13 +3,26 @@ import {
   Inject,
   Injectable,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ClientGrpc, ClientKafka } from '@nestjs/microservices';
 import { InjectRepository } from '@nestjs/typeorm';
-import { firstValueFrom, Observable } from 'rxjs';
+import { Counter } from 'prom-client';
+import { catchError, firstValueFrom, Observable, timeout } from 'rxjs';
 import { Repository } from 'typeorm';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { Order } from './order.entity';
+
+const STOCK_TIMEOUT_MS = 3000;
+
+const orders = new Counter({
+  name: 'shop_orders_total',
+  help: 'Orders by result',
+  labelNames: ['result'],
+});
+// Start both at 0 so that Prometheus also sees the first order.
+orders.inc({ result: 'confirmed' }, 0);
+orders.inc({ result: 'refused' }, 0);
 
 interface StockServiceGrpc {
   checkAndReserve(data: {
@@ -35,22 +48,35 @@ export class OrdersService implements OnModuleInit {
   }
 
   onModuleInit() {
-    this.stockGrpc = this.stockClient.getService<StockServiceGrpc>('StockService');
+    this.stockGrpc =
+      this.stockClient.getService<StockServiceGrpc>('StockService');
   }
 
   async create(dto: CreateOrderDto): Promise<Order> {
     const { available, message } = await firstValueFrom(
-      this.stockGrpc.checkAndReserve({
-        productId: dto.productId,
-        quantity: dto.quantity,
-      }),
+      this.stockGrpc
+        .checkAndReserve({
+          productId: dto.productId,
+          quantity: dto.quantity,
+        })
+        .pipe(
+          // Without a limit, the request hangs when stock-service is down.
+          timeout(STOCK_TIMEOUT_MS),
+          catchError(() => {
+            throw new ServiceUnavailableException(
+              'The stock service is not available',
+            );
+          }),
+        ),
     );
 
     if (!available) {
+      orders.inc({ result: 'refused' });
       throw new ConflictException(message);
     }
 
     const order = await this.repo.save(this.repo.create(dto));
+    orders.inc({ result: 'confirmed' });
 
     this.kafkaClient.emit('order.created', {
       key: String(order.id),

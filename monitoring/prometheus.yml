@@ -1,0 +1,40 @@
+global:
+  # The default is one minute, too slow to see a build appear during the demo.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: jenkins
+    metrics_path: /prometheus/
+    static_configs:
+      - targets: ['host.docker.internal:8090']
+
+  # Every target is "<gateway of the environment>/metrics/<service>".
+  # The rules below split it into the address, the path and the service label.
+  - job_name: shop
+    static_configs:
+      - labels: { env: staging }
+        targets:
+          - host.docker.internal:8081/metrics/catalog
+          - host.docker.internal:8081/metrics/order
+          - host.docker.internal:8081/metrics/notification
+          - host.docker.internal:8081/metrics/query
+      - labels: { env: production }
+        targets:
+          - host.docker.internal:8082/metrics/catalog
+          - host.docker.internal:8082/metrics/order
+          - host.docker.internal:8082/metrics/notification
+          - host.docker.internal:8082/metrics/query
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '[^/]+/metrics/(.+)'
+        target_label: service
+      - source_labels: [__address__]
+        regex: '[^/]+(/metrics/.+)'
+        target_label: __metrics_path__
+      - source_labels: [__address__]
+        regex: '([^/]+)/.+'
+        target_label: __address__
