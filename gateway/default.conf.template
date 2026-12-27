@@ -3,7 +3,7 @@
 resolver 127.0.0.11 valid=5s;
 
 server {
-  listen 80;
+  listen 8080;
   root /usr/share/nginx/html;
 
   set $catalog http://catalog-service:3001;

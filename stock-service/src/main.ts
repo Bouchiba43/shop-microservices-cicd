@@ -5,6 +5,8 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // Close connections and stop at once when Docker stops the container.
+  app.enableShutdownHooks();
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.GRPC,
     options: {
