@@ -6,6 +6,24 @@ jenkins:
   numExecutors: 0
   # Agents connect with WebSocket, on the web port.
   slaveAgentPort: -1
+  # Three executors each: a good compromise between speed and memory.
+  nodes:
+    - permanent:
+        name: linux-agent
+        nodeDescription: Compiles and tests
+        labelString: linux
+        numExecutors: 3
+        remoteFS: /home/jenkins/agent
+        launcher: inbound
+        retentionStrategy: always
+    - permanent:
+        name: docker-agent
+        nodeDescription: Builds the images and deploys
+        labelString: linux docker
+        numExecutors: 3
+        remoteFS: /home/jenkins/agent
+        launcher: inbound
+        retentionStrategy: always
   securityRealm:
     local:
       allowsSignup: false
