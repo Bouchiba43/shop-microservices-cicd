@@ -128,6 +128,11 @@ status:
 dashboard:
 	@cd $(DASHBOARD_DIR) && pnpm dev
 
+# Connect Jenkins to Slack (optional)
+.PHONY: slack
+slack:
+	@./jenkins/slack.sh
+
 clean: down
 	@rm -rf $(LOG_DIR) $(PID_DIR)
 	@for svc in $(SERVICES); do rm -rf $$svc/dist; done
