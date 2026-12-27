@@ -1,0 +1,37 @@
+# Added to each application by kustomization.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: any
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  # A new version that is not ready after this time has failed.
+  progressDeadlineSeconds: 90
+  # The old version stops only when the new one is ready.
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: app
+          envFrom:
+            - configMapRef:
+                name: settings
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # Kubernetes needs a moment to stop sending requests to this pod.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { memory: 256Mi }

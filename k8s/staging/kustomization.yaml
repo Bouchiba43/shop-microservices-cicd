@@ -1,0 +1,20 @@
+namespace: staging
+
+resources:
+  - ../base
+  - namespace.yaml
+
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - APP_ENV=staging
+
+patches:
+  - target:
+      kind: Service
+      name: gateway
+    patch: |-
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30083

@@ -1,0 +1,32 @@
+resources:
+  - postgres.yaml
+  - kafka.yaml
+  - catalog.yaml
+  - order.yaml
+  - stock.yaml
+  - notification.yaml
+  - query.yaml
+  - gateway.yaml
+  - network.yaml
+
+# Same settings as docker-compose.prod.yml
+configMapGenerator:
+  - name: settings
+    literals:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_NAME=tp_microservices
+      - KAFKA_BROKER=kafka:9092
+      - STOCK_GRPC_URL=stock-service:5001
+      - CATALOG_URL=http://catalog-service:3001
+      - ORDER_URL=http://order-service:3002
+      - STOCK_URL=http://stock-service:3003
+      - NOTIFICATION_URL=http://notification-service:3004
+
+# What the six applications have in common
+patches:
+  - path: app.yaml
+    target:
+      kind: Deployment
+      labelSelector: tier=app

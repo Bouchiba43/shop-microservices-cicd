@@ -16,6 +16,7 @@ services:
       JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
       DOCKERHUB_USERNAME: ${DOCKERHUB_USERNAME:-}
       DOCKER_NAMESPACE: ${DOCKER_NAMESPACE:-bouchibaahmed}
+      SLACK_CHANNEL: ${SLACK_CHANNEL:-}
       PIPELINE_REPO: ${PIPELINE_REPO:-https://github.com/Bouchiba43/shop-microservices-cicd.git}
       PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
       # The default of two minutes is too slow to follow a build in Grafana.
@@ -26,6 +27,10 @@ services:
       - DOCKERHUB_TOKEN
       - STAGING_DB_PASSWORD
       - PRODUCTION_DB_PASSWORD
+    # Optional, unlike a secret, which must exist. Also a file in /run/secrets.
+    configs:
+      - source: slack-token
+        target: /run/secrets/SLACK_TOKEN
     volumes:
       - jenkins-home:/var/jenkins_home
       - linux-agent-secret:/var/agent-secrets/linux-agent
@@ -83,6 +88,11 @@ secrets:
     environment: STAGING_DB_PASSWORD
   PRODUCTION_DB_PASSWORD:
     environment: PRODUCTION_DB_PASSWORD
+
+configs:
+  slack-token:
+    # An empty file is not possible here
+    content: ${SLACK_TOKEN:-none}
 
 volumes:
   jenkins-home:

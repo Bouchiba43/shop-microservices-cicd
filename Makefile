@@ -5,8 +5,19 @@ DASHBOARD_DIR := $(ROOT_DIR)/dashboard
 
 SERVICES := catalog-service stock-service order-service notification-service query-service
 
-.PHONY: up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
+.PHONY: setup setup-stop setup-remove up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
 
+# Jenkins and the monitoring. Needs only Docker.
+setup:
+	@./setup.sh
+
+setup-stop:
+	@./setup.sh stop
+
+setup-remove:
+	@./setup.sh remove
+
+# The application, for development. Needs Node.js and pnpm.
 up: docker-up wait-kafka build migrate start
 	@echo ""
 	@echo "  catalog-service   →  http://localhost:3001  (Swagger: /api)"
@@ -49,6 +60,22 @@ build:
 
 images: build
 	@docker compose -f docker-compose.prod.yml build
+
+# Kubernetes, in a local kind cluster:
+#   make k8s-up
+#   make k8s-deploy ENV=staging VERSION=1.0.12
+.PHONY: k8s-up k8s-load k8s-deploy k8s-down
+k8s-up:
+	@./k8s/k8s.sh up
+
+k8s-load:
+	@./k8s/k8s.sh load "$(VERSION)"
+
+k8s-deploy:
+	@./k8s/k8s.sh deploy "$(ENV)" "$(VERSION)"
+
+k8s-down:
+	@./k8s/k8s.sh down
 
 migrate:
 	@npm run --silent migrate --prefix catalog-service
@@ -116,6 +143,11 @@ status:
 
 dashboard:
 	@cd $(DASHBOARD_DIR) && pnpm dev
+
+# Connect Jenkins to Slack (optional)
+.PHONY: slack
+slack:
+	@./jenkins/slack.sh
 
 clean: down
 	@rm -rf $(LOG_DIR) $(PID_DIR)
