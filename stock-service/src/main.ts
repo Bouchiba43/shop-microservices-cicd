@@ -4,7 +4,8 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.GRPC,
     options: {
       package: 'stock',
@@ -13,8 +14,9 @@ async function bootstrap() {
     },
   });
 
-  await app.listen();
-  console.log('stock-service gRPC listening on port 5001');
+  await app.startAllMicroservices();
+  await app.listen(process.env.PORT ?? 3003);
+  console.log('stock-service: gRPC on port 5001, /health on port 3003');
 }
 
 void bootstrap();
