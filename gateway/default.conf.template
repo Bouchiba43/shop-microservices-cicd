@@ -9,6 +9,7 @@ server {
   set $catalog http://catalog-service:3001;
   set $order   http://order-service:3002;
   set $query   http://query-service:3005;
+  set $notification http://notification-service:3004;
 
   proxy_connect_timeout 3s;
   proxy_set_header Host            $host;
@@ -55,6 +56,28 @@ server {
   location /swagger/orders/ {
     rewrite ^/swagger/orders/(.*)$ /api/$1 break;
     proxy_pass $order;
+  }
+
+  # Read by Prometheus
+  location = /metrics/catalog {
+    rewrite ^ /metrics break;
+    proxy_pass $catalog;
+  }
+
+  location = /metrics/order {
+    rewrite ^ /metrics break;
+    proxy_pass $order;
+  }
+
+  location = /metrics/notification {
+    rewrite ^ /metrics break;
+    proxy_pass $notification;
+  }
+
+  # Also reports whether each service is up (shop_service_up)
+  location = /metrics/query {
+    rewrite ^ /metrics break;
+    proxy_pass $query;
   }
 
   # Direct access to each service, used by the dashboard

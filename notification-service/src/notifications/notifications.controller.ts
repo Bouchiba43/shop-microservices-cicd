@@ -1,5 +1,11 @@
 import { Controller, Logger } from '@nestjs/common';
 import { EventPattern, Payload } from '@nestjs/microservices';
+import { Counter } from 'prom-client';
+
+const notifications = new Counter({
+  name: 'shop_notifications_total',
+  help: 'Order confirmations sent',
+});
 
 interface OrderCreatedEvent {
   orderId: number;
@@ -17,7 +23,8 @@ export class NotificationsController {
   @EventPattern('order.created')
   handleOrderCreated(@Payload() data: OrderCreatedEvent) {
     const timestamp = new Date().toISOString();
-    const payload = typeof data === 'string' ? (JSON.parse(data) as OrderCreatedEvent) : data;
+    const payload =
+      typeof data === 'string' ? (JSON.parse(data) as OrderCreatedEvent) : data;
 
     this.logger.log(
       `[${timestamp}] Confirmation sent to ${payload.customerEmail} for order ${payload.orderId}`,
@@ -25,5 +32,6 @@ export class NotificationsController {
     this.logger.log(
       `  > product=${payload.productId}, qty=${payload.quantity}, status=${payload.status}`,
     );
+    notifications.inc();
   }
 }

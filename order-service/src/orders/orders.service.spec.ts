@@ -1,6 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { ClientKafka } from '@nestjs/microservices';
-import { of } from 'rxjs';
+import { register } from 'prom-client';
+import { NEVER, of, throwError } from 'rxjs';
 import { Repository } from 'typeorm';
 import { Order } from './order.entity';
 import { OrdersService } from './orders.service';
@@ -86,6 +87,47 @@ describe('OrdersService', () => {
     );
     expect(repo.save).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('fails after 3 seconds when the stock service does not answer', async () => {
+    jest.useFakeTimers();
+    try {
+      checkAndReserve.mockReturnValue(NEVER);
+      const result = expect(service.create(request)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      await jest.advanceTimersByTimeAsync(3000);
+      await result;
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('does not save the order when the stock service returns an error', async () => {
+    checkAndReserve.mockReturnValue(throwError(() => new Error('UNAVAILABLE')));
+
+    await expect(service.create(request)).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('counts confirmed and refused orders separately', async () => {
+    register.resetMetrics();
+    checkAndReserve
+      .mockReturnValueOnce(of({ available: true, message: '' }))
+      .mockReturnValueOnce(of({ available: true, message: '' }))
+      .mockReturnValueOnce(of({ available: false, message: 'no stock' }));
+
+    await service.create(request);
+    await service.create(request);
+    await expect(service.create(request)).rejects.toThrow('no stock');
+
+    const metrics = await register.metrics();
+    expect(metrics).toContain('shop_orders_total{result="confirmed"} 2');
+    expect(metrics).toContain('shop_orders_total{result="refused"} 1');
   });
 
   it('does not announce an order that could not be saved', async () => {
