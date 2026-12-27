@@ -18,6 +18,24 @@ jenkins:
         webSocket: true
         # Two pods at the same time
         containerCapStr: '2'
+  # Three executors each: a good compromise between speed and memory.
+  nodes:
+    - permanent:
+        name: linux-agent
+        nodeDescription: Compiles and tests
+        labelString: linux
+        numExecutors: 3
+        remoteFS: /home/jenkins/agent
+        launcher: inbound
+        retentionStrategy: always
+    - permanent:
+        name: docker-agent
+        nodeDescription: Builds the images and deploys
+        labelString: linux docker
+        numExecutors: 3
+        remoteFS: /home/jenkins/agent
+        launcher: inbound
+        retentionStrategy: always
   securityRealm:
     local:
       allowsSignup: false
@@ -33,6 +51,9 @@ jenkins:
           # Docker Hub account that receives the images
           - key: DOCKER_NAMESPACE
             value: ${DOCKER_NAMESPACE}
+          # Empty when Slack is not used: the pipeline then sends nothing
+          - key: SLACK_CHANNEL
+            value: ${SLACK_CHANNEL:-}
           # true when the kind cluster can run builds
           - key: K8S_AGENTS
             value: ${K8S_AGENTS}
@@ -58,6 +79,11 @@ credentials:
               scope: GLOBAL
               secret: ${PRODUCTION_DB_PASSWORD}
           - string:
+              id: slack-token
+              description: Slack, token of the app that posts the results
+              scope: GLOBAL
+              secret: ${SLACK_TOKEN:-}
+          - string:
               id: kubernetes-token
               description: Account of Jenkins in the kind cluster
               scope: SYSTEM
@@ -66,6 +92,10 @@ credentials:
 unclassified:
   location:
     url: ${JENKINS_URL}
+  slackNotifier:
+    botUser: true
+    tokenCredentialId: slack-token
+    room: ${SLACK_CHANNEL:-}
 
 jobs:
   # Created only once. The Jenkinsfile then adds its parameters and its trigger
