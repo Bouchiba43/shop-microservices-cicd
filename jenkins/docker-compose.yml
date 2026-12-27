@@ -28,7 +28,8 @@ services:
       - PRODUCTION_DB_PASSWORD
     volumes:
       - jenkins-home:/var/jenkins_home
-      - agent-secrets:/var/agent-secrets
+      - linux-agent-secret:/var/agent-secrets/linux-agent
+      - docker-agent-secret:/var/agent-secrets/docker-agent
 
   linux-agent:
     build:
@@ -47,9 +48,9 @@ services:
       JENKINS_URL: http://jenkins:8080/
       JENKINS_WEB_SOCKET: 'true'
       JENKINS_AGENT_NAME: linux-agent
-      JENKINS_SECRET: '@/var/agent-secrets/linux-agent'
+      JENKINS_SECRET: '@/run/agent/secret'
     volumes:
-      - agent-secrets:/var/agent-secrets:ro
+      - linux-agent-secret:/run/agent:ro
       - npm-cache:/home/jenkins/.npm
 
   docker-agent:
@@ -66,9 +67,9 @@ services:
       JENKINS_URL: http://jenkins:8080/
       JENKINS_WEB_SOCKET: 'true'
       JENKINS_AGENT_NAME: docker-agent
-      JENKINS_SECRET: '@/var/agent-secrets/docker-agent'
+      JENKINS_SECRET: '@/run/agent/secret'
     volumes:
-      - agent-secrets:/var/agent-secrets:ro
+      - docker-agent-secret:/run/agent:ro
       - npm-cache:/home/jenkins/.npm
       # Uses the Docker engine of the PC: the images are built there, not in here.
       - /var/run/docker.sock:/var/run/docker.sock
@@ -85,5 +86,6 @@ secrets:
 
 volumes:
   jenkins-home:
-  agent-secrets:
+  linux-agent-secret:
+  docker-agent-secret:
   npm-cache:

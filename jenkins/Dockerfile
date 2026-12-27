@@ -6,7 +6,8 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 # ".override": replace the copy that is already in the Jenkins volume
 COPY agent-secrets.groovy /usr/share/jenkins/ref/init.groovy.d/agent-secrets.groovy.override
 USER root
-RUN install -d -o jenkins -g jenkins -m 700 /var/agent-secrets
+RUN install -d -o jenkins -g jenkins -m 700 \
+      /var/agent-secrets /var/agent-secrets/linux-agent /var/agent-secrets/docker-agent
 USER jenkins
 
 COPY jenkins.yaml /usr/share/jenkins/jenkins.yaml
