@@ -16,7 +16,7 @@ Browser / Client
 order-service ──gRPC──► stock-service :5001  (availability check & reservation)
 order-service ──Kafka──► notification-service  (event consumer, no HTTP port)
 
-PostgreSQL :5432  (shared by catalog-service and order-service)
+PostgreSQL :5432  (shared by catalog-service, order-service and stock-service)
 Kafka      :9092  (topic: order.created)
 ```
 
@@ -60,6 +60,7 @@ make down
 
 ```bash
 make build       # Compile all NestJS services + dashboard
+make migrate     # Create or update the database tables
 make start       # Launch compiled services as background processes
 make stop        # Kill background processes
 make restart     # stop + start

@@ -1,3 +1,10 @@
+x-database: &database
+  DB_HOST: postgres
+  DB_PORT: '5432'
+  DB_USER: postgres
+  DB_PASS: postgres
+  DB_NAME: tp_microservices
+
 services:
 
   postgres:
@@ -52,6 +59,36 @@ services:
     image: placeholder/tp-stock-service:latest
     container_name: tp-stock
     restart: unless-stopped
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+    networks:
+      - backend
+
+  # Run once per deployment, before the services start.
+  catalog-migrate:
+    image: placeholder/tp-catalog-service:latest
+    command: ["node", "dist/database/migrate.js"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database
+    networks:
+      - backend
+
+  order-migrate:
+    image: placeholder/tp-order-service:latest
+    command: ["node", "dist/database/migrate.js"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database
     networks:
       - backend
 
@@ -60,14 +97,10 @@ services:
     container_name: tp-catalog
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      catalog-migrate:
+        condition: service_completed_successfully
     environment:
-      DB_HOST: postgres
-      DB_PORT: '5432'
-      DB_USER: postgres
-      DB_PASS: postgres
-      DB_NAME: tp_microservices
+      <<: *database
       PORT:    '3001'
     networks:
       - backend
@@ -77,18 +110,14 @@ services:
     container_name: tp-order
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      order-migrate:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       stock-service:
         condition: service_started
     environment:
-      DB_HOST:        postgres
-      DB_PORT:        '5432'
-      DB_USER:        postgres
-      DB_PASS:        postgres
-      DB_NAME:        tp_microservices
+      <<: *database
       KAFKA_BROKER:   kafka:9092
       STOCK_GRPC_URL: stock-service:5001
       PORT:           '3002'

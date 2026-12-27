@@ -5,9 +5,9 @@ DASHBOARD_DIR := $(ROOT_DIR)/dashboard
 
 SERVICES := catalog-service stock-service order-service notification-service query-service
 
-.PHONY: up down stop start build logs status restart clean docker-up wait-kafka dashboard
+.PHONY: up down stop start build migrate logs status restart clean docker-up wait-kafka dashboard
 
-up: docker-up wait-kafka build start
+up: docker-up wait-kafka build migrate start
 	@echo ""
 	@echo "  catalog-service   →  http://localhost:3001  (Swagger: /api)"
 	@echo "  order-service     →  http://localhost:3002  (Swagger: /api)"
@@ -46,6 +46,10 @@ build:
 	@echo "→ Building dashboard..."
 	@cd $(DASHBOARD_DIR) && pnpm --silent build 2>&1 || exit 1
 	@echo "Build complete."
+
+migrate:
+	@npm run --silent migrate --prefix catalog-service
+	@npm run --silent migrate --prefix order-service
 
 start: $(LOG_DIR) $(PID_DIR)
 	@echo "Starting services..."
