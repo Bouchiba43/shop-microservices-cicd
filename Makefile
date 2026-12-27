@@ -5,8 +5,19 @@ DASHBOARD_DIR := $(ROOT_DIR)/dashboard
 
 SERVICES := catalog-service stock-service order-service notification-service query-service
 
-.PHONY: up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
+.PHONY: setup setup-stop setup-remove up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
 
+# Jenkins and the monitoring. Needs only Docker.
+setup:
+	@./setup.sh
+
+setup-stop:
+	@./setup.sh stop
+
+setup-remove:
+	@./setup.sh remove
+
+# The application, for development. Needs Node.js and pnpm.
 up: docker-up wait-kafka build migrate start
 	@echo ""
 	@echo "  catalog-service   →  http://localhost:3001  (Swagger: /api)"
