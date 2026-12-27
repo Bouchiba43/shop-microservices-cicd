@@ -44,7 +44,7 @@ const SERVICES = [
   {
     id: 'stock',
     name: 'Stock Service',
-    meta: ':5001 · gRPC server · in-memory store',
+    meta: ':5001 · gRPC server · PostgreSQL',
     type: 'grpc',
   },
   {

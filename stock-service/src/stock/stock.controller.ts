@@ -8,26 +8,32 @@ export class StockController {
   constructor(private readonly store: StockStore) {}
 
   @GrpcMethod('StockService', 'CheckAndReserve')
-  checkAndReserve(data: StockRequest): StockResponse {
+  async checkAndReserve(data: StockRequest): Promise<StockResponse> {
     const productId = Number(data.productId);
     const quantity = Number(data.quantity);
-    const current = this.store.getStock(productId);
 
-    if (current <= 0) {
-      return { available: false, message: `Product ${productId} not found in stock` };
-    }
-
-    if (current < quantity) {
+    // A negative quantity would add stock instead of taking it.
+    if (!Number.isInteger(quantity) || quantity <= 0) {
       return {
         available: false,
-        message: `Insufficient stock for product ${productId}: requested ${quantity}, available ${current}`,
+        message: 'Quantity must be a positive integer',
       };
     }
 
-    this.store.reserve(productId, quantity);
+    if (await this.store.reserve(productId, quantity)) {
+      return {
+        available: true,
+        message: `Reserved ${quantity} unit(s) of product ${productId}`,
+      };
+    }
+
+    const current = await this.store.getStock(productId);
+    if (current === null) {
+      return { available: false, message: `Product ${productId} not found` };
+    }
     return {
-      available: true,
-      message: `Reserved ${quantity} unit(s) of product ${productId}. Remaining: ${current - quantity}`,
+      available: false,
+      message: `Insufficient stock for product ${productId}: requested ${quantity}, available ${current}`,
     };
   }
 }
