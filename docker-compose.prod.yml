@@ -56,7 +56,12 @@ services:
       retries: 10
 
   stock-service:
-    image: placeholder/tp-stock-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-stock:${VERSION:-dev}
+    build:
+      context: .
+      args:
+        SERVICE: stock-service
+        PORT: '3003'
     container_name: tp-stock
     restart: unless-stopped
     depends_on:
@@ -69,7 +74,7 @@ services:
 
   # Run once per deployment, before the services start.
   catalog-migrate:
-    image: placeholder/tp-catalog-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-catalog:${VERSION:-dev}
     command: ["node", "dist/database/migrate.js"]
     restart: "no"
     depends_on:
@@ -81,7 +86,7 @@ services:
       - backend
 
   order-migrate:
-    image: placeholder/tp-order-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-order:${VERSION:-dev}
     command: ["node", "dist/database/migrate.js"]
     restart: "no"
     depends_on:
@@ -93,7 +98,12 @@ services:
       - backend
 
   catalog-service:
-    image: placeholder/tp-catalog-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-catalog:${VERSION:-dev}
+    build:
+      context: .
+      args:
+        SERVICE: catalog-service
+        PORT: '3001'
     container_name: tp-catalog
     restart: unless-stopped
     depends_on:
@@ -101,12 +111,16 @@ services:
         condition: service_completed_successfully
     environment:
       <<: *database
-      PORT:    '3001'
     networks:
       - backend
 
   order-service:
-    image: placeholder/tp-order-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-order:${VERSION:-dev}
+    build:
+      context: .
+      args:
+        SERVICE: order-service
+        PORT: '3002'
     container_name: tp-order
     restart: unless-stopped
     depends_on:
@@ -120,12 +134,16 @@ services:
       <<: *database
       KAFKA_BROKER:   kafka:9092
       STOCK_GRPC_URL: stock-service:5001
-      PORT:           '3002'
     networks:
       - backend
 
   notification-service:
-    image: placeholder/tp-notification-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-notification:${VERSION:-dev}
+    build:
+      context: .
+      args:
+        SERVICE: notification-service
+        PORT: '3004'
     container_name: tp-notification
     restart: unless-stopped
     depends_on:
@@ -137,7 +155,12 @@ services:
       - backend
 
   query-service:
-    image: placeholder/tp-query-service:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-query:${VERSION:-dev}
+    build:
+      context: .
+      args:
+        SERVICE: query-service
+        PORT: '3005'
     container_name: tp-query
     restart: unless-stopped
     environment:
@@ -145,17 +168,21 @@ services:
       ORDER_URL:        http://order-service:3002
       STOCK_URL:        http://stock-service:3003
       NOTIFICATION_URL: http://notification-service:3004
-      PORT:             '3005'
     networks:
       - backend
 
   # Dashboard and API on one port
   gateway:
-    image: placeholder/tp-gateway:latest
+    image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-gateway:${VERSION:-dev}
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+      args:
+        APP_VERSION: ${VERSION:-dev}
     container_name: tp-gateway
     restart: unless-stopped
     ports:
-      - '${GATEWAY_PORT:-8081}:80'
+      - '${GATEWAY_PORT:-8081}:8080'
     environment:
       APP_ENV: ${APP_ENV:-local}
     networks:
