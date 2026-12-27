@@ -1,4 +1,3 @@
-**/dist
 **/node_modules
 **/.logs
 **/reports
@@ -13,6 +12,8 @@
 .git
 .gitignore
 **/Dockerfile
+**/src
+**/test
 .dockerignore
 docker-compose*.yml
 nginx*.conf
