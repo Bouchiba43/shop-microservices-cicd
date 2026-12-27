@@ -171,7 +171,7 @@ Set `GATEWAY_PORT` to use another port. The image names in the file are placehol
 
 ## Monitoring
 
-Prometheus and Grafana watch Jenkins. Start them with:
+Prometheus and Grafana watch Jenkins, staging and production. Start them with:
 
 ```bash
 cd monitoring && docker compose up -d
@@ -180,7 +180,10 @@ cd monitoring && docker compose up -d
 | Address | Content |
 |---|---|
 | http://localhost:3000 | Grafana, opens on the Jenkins dashboard (user `admin`, password `admin` unless `GRAFANA_PASSWORD` is set) |
-| http://localhost:9090/targets | `jenkins` must be UP |
-| http://localhost:9090/alerts | Jenkins down, agent offline, builds waiting too long |
+| http://localhost:3000/d/shop | Shop dashboard: services, requests, errors, response time and orders. Choose staging or production at the top |
+| http://localhost:9090/targets | `jenkins` and the eight `shop` targets must be UP |
+| http://localhost:9090/alerts | Jenkins down, agent offline, builds waiting too long, environment down, high error rate |
 
 Prometheus reads Jenkins at `host.docker.internal:8090/prometheus/`. The build counts restart from zero when Jenkins restarts.
+
+It reads the services through the gateway of each environment, at `host.docker.internal:8081/metrics/...` for staging and `:8082` for production.
