@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HealthController } from './health.controller';
 import { ProductStock } from './stock/product-stock.entity';
 import { StockModule } from './stock/stock.module';
 
@@ -17,5 +18,6 @@ import { StockModule } from './stock/stock.module';
     }),
     StockModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
