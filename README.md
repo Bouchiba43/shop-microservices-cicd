@@ -185,3 +185,20 @@ docker compose -f docker-compose.prod.yml up -d --wait
 `--wait` returns when every service is healthy. Set `GATEWAY_PORT` to use another port and `VERSION` to choose the image tag.
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
+
+## Windows agent (optional)
+
+A Windows virtual machine that runs the unit tests of one service, to prove that the code also works on Windows. Terraform creates it, and Windows installs itself without any question.
+
+It needs a Linux PC with KVM, libvirt, Terraform and `xorriso`, 4 GB of free memory, 15 GB of disk, and a [Windows 10 ISO](https://www.microsoft.com/software-download/windows10ISO). Jenkins must be running.
+
+```bash
+make windows-agent ISO=/path/to/Win10.iso   # the first time: installs Windows
+make windows-agent                          # later: starts it again
+make windows-agent-stop                     # switches it off and frees its memory
+make windows-agent-remove                   # deletes it
+```
+
+The first start takes about 10 minutes, the next ones less than a minute.
+
+The pipeline does not need it: when the agent is offline, its stage is skipped. Windows is not activated, and its updates are off, so use it only for these tests.
