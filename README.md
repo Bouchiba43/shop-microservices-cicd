@@ -1,4 +1,4 @@
-# tp-microservices-nest
+# shop-microservices-cicd
 
 A NestJS microservices monorepo demonstrating REST, gRPC, Kafka, and GraphQL working together, fronted by an nginx API gateway and a real-time Vite dashboard.
 
@@ -11,10 +11,12 @@ Browser / Client
   nginx :8080  (API Gateway)
   ├── /api/catalog/*   → catalog-service :3001  (REST + TypeORM)
   ├── /api/orders/*    → order-service   :3002  (REST + TypeORM + Kafka producer + gRPC client)
-  └── /graphql         → query-service   :3005  (GraphQL aggregator)
+  ├── /graphql         → query-service   :3005  (GraphQL aggregator)
+  ├── /health          → OK only if every service works
+  └── /version         → running version and environment
 
 order-service ──gRPC──► stock-service :5001  (availability check & reservation)
-order-service ──Kafka──► notification-service  (event consumer, no HTTP port)
+order-service ──Kafka──► notification-service  (event consumer)
 
 PostgreSQL :5432  (shared by catalog-service, order-service and stock-service)
 Kafka      :9092  (topic: order.created)
@@ -27,10 +29,10 @@ Kafka      :9092  (topic: order.created)
 | catalog-service      | REST     | 3001 | Products CRUD. Swagger at `/api` |
 | order-service        | REST     | 3002 | Orders CRUD. Swagger at `/api` |
 | query-service        | GraphQL  | 3005 | Read-only aggregator. Playground at `/graphql` |
-| stock-service        | gRPC     | 5001 | `StockService.CheckAndReserve` only |
-| notification-service | Kafka    | —    | Consumes `order.created`, no HTTP port |
+| stock-service        | gRPC     | 5001 | `StockService.CheckAndReserve`. `/health` on 3003 |
+| notification-service | Kafka    | —    | Consumes `order.created`. `/health` on 3004 |
 | nginx (gateway)      | HTTP     | 8080 | Reverse proxy for all REST + GraphQL |
-| dashboard            | HTTP     | 5173 | Vite dev server (prod: 4173) |
+| dashboard            | HTTP     | 5173 | Vite dev server. In the Docker image, the gateway serves it |
 | PostgreSQL           | TCP      | 5432 | Shared database `tp_microservices` |
 | Kafka                | TCP      | 9092 | Single-broker, auto topic creation |
 
@@ -103,7 +105,7 @@ curl -s http://localhost:3002/orders | jq
 
 ```bash
 curl -s http://localhost:8080/api/catalog/products | jq
-curl -s -X POST http://localhost:8080/api/orders/orders \
+curl -s -X POST http://localhost:8080/api/orders \
   -H 'Content-Type: application/json' \
   -d '{"productId":1,"quantity":1,"customerEmail":"client@test.com"}' | jq
 ```
@@ -151,28 +153,18 @@ Each protocol is chosen for a different communication need:
 
 **GraphQL** is used for flexible, read-only aggregation. `query-service` fetches data from multiple REST services and exposes a single typed schema. Clients specify exactly which fields they need, eliminating over-fetching. This is the right layer for a frontend that wants a unified view of products and orders without making multiple REST calls and merging them client-side.
 
-## CI/CD
+## Run everything in Docker
 
-GitHub Actions workflow at `.github/workflows/ci-cd.yml`:
+`docker-compose.prod.yml` starts the whole application behind one gateway, on port 8081 by default:
 
-1. **prepare** — generates a tag in the format `YYYYMMDD-HHMMSS-{7-char SHA}`
-2. **build** — builds and pushes 6 Docker images to DockerHub in parallel (matrix strategy)
-3. **update-compose** — bot-commits updated image tags into `docker-compose.prod.yml` with `[skip ci]`
+| Address | Content |
+|---|---|
+| http://localhost:8081 | Dashboard |
+| http://localhost:8081/api/catalog/products | Products |
+| http://localhost:8081/api/orders | Orders |
+| http://localhost:8081/graphql | GraphQL playground |
+| http://localhost:8081/swagger/catalog/ and `/swagger/orders/` | API documentation |
+| http://localhost:8081/health | `OK` when everything works |
+| http://localhost:8081/version | Version and environment |
 
-### Required GitHub secrets
-
-| Secret               | Value |
-|----------------------|-------|
-| `DOCKERHUB_USERNAME` | Your DockerHub username |
-| `DOCKERHUB_TOKEN`    | Your DockerHub access token |
-
-All other configuration (database passwords, Kafka broker address, gRPC URL) is hardcoded in the compose files.
-
-## Production deployment
-
-```bash
-# On the target server, pull and start:
-docker compose -f docker-compose.prod.yml up -d
-```
-
-The dashboard is served as a static Nginx site on port `4173`. The API gateway is on port `80`.
+Set `GATEWAY_PORT` to use another port. The image names in the file are placeholders until the pipeline publishes the images.

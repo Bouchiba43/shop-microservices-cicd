@@ -13,9 +13,9 @@ const SERVICES = [
     name: 'nginx API Gateway',
     meta: ':8080 · reverse proxy · /api/catalog/ · /api/orders/ · /graphql',
     port: 8080,
-    healthPath: '/health',
+    healthUrl: '/health',
     type: 'gateway',
-    link: { label: 'nginx :8080', url: 'http://localhost:8080/health' },
+    link: { label: 'Health', url: '/health' },
   },
   {
     id: 'catalog',
@@ -23,7 +23,7 @@ const SERVICES = [
     meta: ':3001 · REST · PostgreSQL',
     port: 3001,
     type: 'rest',
-    link: { label: 'Swagger', url: 'http://localhost:3001/api' },
+    link: { label: 'Swagger', url: '/swagger/catalog/' },
   },
   {
     id: 'order',
@@ -31,7 +31,7 @@ const SERVICES = [
     meta: ':3002 · REST · gRPC client · Kafka producer',
     port: 3002,
     type: 'rest',
-    link: { label: 'Swagger', url: 'http://localhost:3002/api' },
+    link: { label: 'Swagger', url: '/swagger/orders/' },
   },
   {
     id: 'query',
@@ -39,7 +39,7 @@ const SERVICES = [
     meta: ':3005 · GraphQL · HTTP proxy',
     port: 3005,
     type: 'graphql',
-    link: { label: 'Playground', url: 'http://localhost:3005/graphql' },
+    link: { label: 'Playground', url: '/graphql' },
   },
   {
     id: 'stock',
@@ -120,10 +120,10 @@ function renderTestButtons() {
 
 // ── health polling ────────────────────────────────────────────────────────────
 async function checkHealth(svc) {
-  const path = svc.healthPath ?? '/'
+  const url = svc.healthUrl ?? `/proxy/${svc.id}/health`
   try {
-    const res = await fetch(`/proxy/${svc.id}${path}`, { signal: AbortSignal.timeout(2000) })
-    return res.status < 500
+    const res = await fetch(url, { signal: AbortSignal.timeout(3000) })
+    return res.ok
   } catch {
     return false
   }

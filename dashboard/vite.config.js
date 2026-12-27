@@ -82,11 +82,10 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: p => p.replace(/^\/proxy\/query/, ''),
       },
-      '/proxy/gateway': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-        rewrite: p => p.replace(/^\/proxy\/gateway/, ''),
-      },
+      '/health': 'http://localhost:8080',
+      '/version': 'http://localhost:8080',
+      '/swagger': 'http://localhost:8080',
+      '/graphql': 'http://localhost:8080',
     },
   },
 })

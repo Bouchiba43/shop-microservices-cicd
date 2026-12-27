@@ -1,0 +1,80 @@
+# Docker's DNS. Names are looked up at request time (hence the variables below),
+# so nginx starts before the services and finds them again after a redeployment.
+resolver 127.0.0.11 valid=5s;
+
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+
+  set $catalog http://catalog-service:3001;
+  set $order   http://order-service:3002;
+  set $query   http://query-service:3005;
+
+  proxy_connect_timeout 3s;
+  proxy_set_header Host            $host;
+  proxy_set_header X-Real-IP       $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+  # Dashboard
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # OK only if every service answers (checked by query-service)
+  location = /health {
+    proxy_pass $query;
+  }
+
+  location = /version {
+    default_type application/json;
+    add_header Cache-Control no-store;
+    return 200 '{"version":"${APP_VERSION}","environment":"${APP_ENV}"}';
+  }
+
+  # Public API
+  location /api/catalog/ {
+    rewrite ^/api/catalog/(.*)$ /$1 break;
+    proxy_pass $catalog;
+  }
+
+  location ~ ^/api/orders(/|$) {
+    rewrite ^/api/orders/?(.*)$ /orders/$1 break;
+    proxy_pass $order;
+  }
+
+  location = /graphql {
+    proxy_pass $query;
+  }
+
+  # API documentation
+  location /swagger/catalog/ {
+    rewrite ^/swagger/catalog/(.*)$ /api/$1 break;
+    proxy_pass $catalog;
+  }
+
+  location /swagger/orders/ {
+    rewrite ^/swagger/orders/(.*)$ /api/$1 break;
+    proxy_pass $order;
+  }
+
+  # Direct access to each service, used by the dashboard
+  location /proxy/catalog/ {
+    rewrite ^/proxy/catalog/(.*)$ /$1 break;
+    proxy_pass $catalog;
+  }
+
+  location /proxy/order/ {
+    rewrite ^/proxy/order/(.*)$ /$1 break;
+    proxy_pass $order;
+  }
+
+  location /proxy/query/ {
+    rewrite ^/proxy/query/(.*)$ /$1 break;
+    proxy_pass $query;
+  }
+
+  # Log streaming exists only in the Vite dev server
+  location = /log-events {
+    return 204;
+  }
+}
