@@ -6,7 +6,10 @@ RUN apk upgrade --no-cache
 USER nginx
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION} APP_ENV=local
-# nginx fills in ${APP_VERSION} and ${APP_ENV} at startup.
+# nginx needs full names in Kubernetes: SERVICE_DOMAIN is set there, and stays
+# empty with Docker. The other variable makes nginx read the DNS server address.
+ENV SERVICE_DOMAIN= NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+# nginx fills in the ${...} variables at startup.
 COPY gateway/default.conf.template /etc/nginx/templates/
 COPY dashboard/dist /usr/share/nginx/html
 

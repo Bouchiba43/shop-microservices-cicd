@@ -186,6 +186,26 @@ docker compose -f docker-compose.prod.yml up -d --wait
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
 
+## Run on Kubernetes (optional)
+
+The same images also run in a local [kind](https://kind.sigs.k8s.io) cluster, with one namespace per environment. It needs Docker, `kind`, `kubectl` and about 3 GB of free memory.
+
+```bash
+make k8s-up                                    # create the cluster
+make k8s-deploy ENV=staging VERSION=1.0.12     # http://localhost:8083
+make k8s-deploy ENV=production VERSION=1.0.12  # http://localhost:8084
+make k8s-down                                  # delete the cluster and its data
+```
+
+The images come from Docker Hub. To use images built on this PC, run `make k8s-load VERSION=...` before deploying.
+
+- **Update without a pause:** the old version stops only when the new one is ready.
+- **Automatic rollback:** if the new version is not ready or not healthy, the previous one comes back and the command fails. Changes to the database tables are not undone.
+- **Isolation:** each environment has its own database, password and Kafka, and a network rule blocks connections from one to the other.
+- **Access:** the scripts only use `k8s/kubeconfig`, never `~/.kube/config`.
+
+`k8s/base` holds the files shared by both environments; `k8s/staging` and `k8s/production` hold the differences.
+
 ## Monitoring
 
 Prometheus and Grafana watch Jenkins, staging and production. Start them with:

@@ -1,15 +1,15 @@
-# Docker's DNS. Names are looked up at request time (hence the variables below),
+# The DNS server of the container (Docker or Kubernetes). Names are looked up at request time (hence the variables below),
 # so nginx starts before the services and finds them again after a redeployment.
-resolver 127.0.0.11 valid=5s;
+resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
 
 server {
   listen 8080;
   root /usr/share/nginx/html;
 
-  set $catalog http://catalog-service:3001;
-  set $order   http://order-service:3002;
-  set $query   http://query-service:3005;
-  set $notification http://notification-service:3004;
+  set $catalog http://catalog-service${SERVICE_DOMAIN}:3001;
+  set $order   http://order-service${SERVICE_DOMAIN}:3002;
+  set $query   http://query-service${SERVICE_DOMAIN}:3005;
+  set $notification http://notification-service${SERVICE_DOMAIN}:3004;
 
   proxy_connect_timeout 3s;
   proxy_set_header Host            $host;
