@@ -100,7 +100,7 @@ Run these inside a service folder, after `npm ci`:
 ```bash
 npm test           # Unit tests (src/**/*.spec.ts), report in reports/unit.xml
 npm run test:e2e   # HTTP tests (test/*.e2e-spec.ts), report in reports/http.xml
-npm run test:cov   # Unit tests with coverage
+npm run test:cov   # Coverage of the unit and HTTP tests together, report in coverage/
 ```
 
 ## Test data
