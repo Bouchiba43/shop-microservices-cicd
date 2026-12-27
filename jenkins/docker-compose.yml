@@ -1,0 +1,43 @@
+# Start with `make setup` from the root of the project, which also creates .env.
+name: shop-jenkins
+
+services:
+  jenkins:
+    build: .
+    image: shop-jenkins
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      # Not reachable from other computers. Prometheus uses the second address.
+      - '127.0.0.1:${JENKINS_PORT:-8090}:8080'
+      - '${DOCKER_BRIDGE:-172.17.0.1}:${JENKINS_PORT:-8090}:8080'
+    environment:
+      JENKINS_URL: http://localhost:${JENKINS_PORT:-8090}/
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      DOCKERHUB_USERNAME: ${DOCKERHUB_USERNAME:-}
+      DOCKER_NAMESPACE: ${DOCKER_NAMESPACE:-bouchibaahmed}
+      PIPELINE_REPO: ${PIPELINE_REPO:-https://github.com/Bouchiba43/shop-microservices-cicd.git}
+      PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
+      # The default of two minutes is too slow to follow a build in Grafana.
+      COLLECTING_METRICS_PERIOD_IN_SECONDS: '15'
+    # Files in /run/secrets, so that the values do not appear in `docker inspect`.
+    secrets:
+      - JENKINS_ADMIN_PASSWORD
+      - DOCKERHUB_TOKEN
+      - STAGING_DB_PASSWORD
+      - PRODUCTION_DB_PASSWORD
+    volumes:
+      - jenkins-home:/var/jenkins_home
+
+secrets:
+  JENKINS_ADMIN_PASSWORD:
+    environment: JENKINS_ADMIN_PASSWORD
+  DOCKERHUB_TOKEN:
+    environment: DOCKERHUB_TOKEN
+  STAGING_DB_PASSWORD:
+    environment: STAGING_DB_PASSWORD
+  PRODUCTION_DB_PASSWORD:
+    environment: PRODUCTION_DB_PASSWORD
+
+volumes:
+  jenkins-home:
