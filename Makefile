@@ -5,7 +5,7 @@ DASHBOARD_DIR := $(ROOT_DIR)/dashboard
 
 SERVICES := catalog-service stock-service order-service notification-service query-service
 
-.PHONY: up down stop start build migrate logs status restart clean docker-up wait-kafka dashboard
+.PHONY: up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
 
 up: docker-up wait-kafka build migrate start
 	@echo ""
@@ -46,6 +46,9 @@ build:
 	@echo "→ Building dashboard..."
 	@cd $(DASHBOARD_DIR) && pnpm --silent build 2>&1 || exit 1
 	@echo "Build complete."
+
+images: build
+	@docker compose -f docker-compose.prod.yml build
 
 migrate:
 	@npm run --silent migrate --prefix catalog-service

@@ -177,4 +177,11 @@ Each protocol is chosen for a different communication need:
 | http://localhost:8081/health | `OK` when everything works |
 | http://localhost:8081/version | Version and environment |
 
-Set `GATEWAY_PORT` to use another port. The image names in the file are placeholders until the pipeline publishes the images.
+```bash
+make images                                          # Compile the code and build the six images
+docker compose -f docker-compose.prod.yml up -d --wait
+```
+
+`--wait` returns when every service is healthy. Set `GATEWAY_PORT` to use another port and `VERSION` to choose the image tag.
+
+The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.

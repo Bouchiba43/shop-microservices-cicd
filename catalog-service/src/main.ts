@@ -5,6 +5,8 @@ import { setupApp } from './app.setup';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // Close connections and stop at once when Docker stops the container.
+  app.enableShutdownHooks();
   setupApp(app);
 
   const config = new DocumentBuilder()

@@ -1,15 +1,15 @@
-FROM node:22-alpine AS builder
-WORKDIR /build
-RUN npm install -g pnpm
-COPY dashboard/package.json dashboard/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY dashboard/ ./
-RUN pnpm build
-
-FROM nginx:alpine
+# Dashboard and API gateway. Copies dashboard/dist: run `pnpm build` in
+# dashboard/ first.
+FROM nginxinc/nginx-unprivileged:alpine
+USER root
+RUN apk upgrade --no-cache
+USER nginx
 ARG APP_VERSION=dev
-ENV APP_VERSION=$APP_VERSION APP_ENV=local
-# The nginx image fills in ${APP_VERSION} and ${APP_ENV} at startup.
+ENV APP_VERSION=${APP_VERSION} APP_ENV=local
+# nginx fills in ${APP_VERSION} and ${APP_ENV} at startup.
 COPY gateway/default.conf.template /etc/nginx/templates/
-COPY --from=builder /build/dist /usr/share/nginx/html
-EXPOSE 80
+COPY dashboard/dist /usr/share/nginx/html
+
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/version || exit 1
