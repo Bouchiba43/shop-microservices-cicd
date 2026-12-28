@@ -4,11 +4,13 @@
 #   k8s/k8s.sh up                             create the cluster
 #   k8s/k8s.sh deploy staging|production TAG  deploy a version, and undo it if it fails
 #   k8s/k8s.sh load TAG                       copy images from this PC instead of Docker Hub
+#   k8s/k8s.sh agents                         let Jenkins run builds in the cluster
 #   k8s/k8s.sh down                           delete the cluster and its data
 set -euo pipefail
 cd "$(dirname "$0")"
 
 CLUSTER=shop
+JENKINS_ENV=../jenkins/.env
 IMAGES=(tp-catalog tp-order tp-stock tp-notification tp-query tp-gateway)
 DOCKER_NAMESPACE=${DOCKER_NAMESPACE:-bouchibaahmed}
 
@@ -31,6 +33,19 @@ up() {
   else
     (umask 077 && kind create cluster --config cluster.yaml --kubeconfig "$KUBECONFIG" --wait 120s)
   fi
+  check_network
+}
+
+# kind can report a ready cluster whose network does not work.
+check_network() {
+  kubectl -n kube-system rollout status daemonset/kube-proxy --timeout=60s > /dev/null 2>&1 &&
+    kubectl -n kube-system rollout status deployment/coredns --timeout=60s > /dev/null 2>&1 && return
+
+  if grep -q 'too many open files' <<< "$(kubectl -n kube-system logs -l k8s-app=kube-proxy --tail=20 2> /dev/null)"; then
+    fail "This PC allows too few inotify instances for the cluster. Raise the limit until the next restart, then run the command again:
+  sudo sysctl fs.inotify.max_user_instances=512"
+  fi
+  fail "The network of the cluster does not work: kubectl --kubeconfig k8s/kubeconfig -n kube-system get pods"
 }
 
 load() {
@@ -123,15 +138,51 @@ deploy() {
   fail "Version $tag failed. $env runs the previous version again."
 }
 
+# Replace the K8S_ settings of Jenkins with the lines given on stdin
+jenkins_settings() {
+  local content
+  content=$(grep -v '^K8S_' "$JENKINS_ENV"; cat)
+  # Same file, so that it stays readable by the current user only
+  printf '%s\n' "$content" > "$JENKINS_ENV"
+}
+
+agents() {
+  [ -f "$JENKINS_ENV" ] || fail "Start Jenkins first: make setup"
+  up
+  kubectl apply -f agents/namespace.yaml > /dev/null
+
+  # Kubernetes fills in the token a moment after the creation
+  local token=''
+  for _ in $(seq 20); do
+    token=$(kubectl -n jenkins-agents get secret jenkins-token -o jsonpath='{.data.token}' | base64 -d)
+    [ -z "$token" ] || break
+    sleep 0.5
+  done
+  [ -n "$token" ] || fail "Kubernetes gave no token for Jenkins."
+
+  jenkins_settings <<EOF
+K8S_AGENTS=true
+K8S_NETWORK=kind
+K8S_TOKEN=$token
+K8S_CA=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+EOF
+  say "Ready. Restart Jenkins to use it: make setup"
+}
+
 down() {
   kind delete cluster --name "$CLUSTER" --kubeconfig "$KUBECONFIG"
   rm -f "$KUBECONFIG"
+  if [ -f "$JENKINS_ENV" ] && grep -q '^K8S_' "$JENKINS_ENV"; then
+    jenkins_settings < /dev/null
+    say "Restart Jenkins so that it stops using the cluster: make setup"
+  fi
 }
 
 case ${1:-} in
   up) up ;;
   load) load "${2:-}" ;;
   deploy) deploy "${2:-}" "${3:-}" ;;
+  agents) agents ;;
   down) down ;;
-  *) fail "Use: k8s.sh up | load TAG | deploy staging|production TAG | down" ;;
+  *) fail "Use: k8s.sh up | load TAG | deploy staging|production TAG | agents | down" ;;
 esac

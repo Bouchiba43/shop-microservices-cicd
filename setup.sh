@@ -109,7 +109,8 @@ start() {
   create_settings
   DOCKER_BRIDGE=$(find_bridge)
   LINUX_AGENT_CPUS=$(find_agent_cpus)
-  export DOCKER_BRIDGE LINUX_AGENT_CPUS
+  SETTINGS_FINGERPRINT=$(cksum < "$ENV_FILE" | tr " " -)
+  export DOCKER_BRIDGE LINUX_AGENT_CPUS SETTINGS_FINGERPRINT
   local port
   port=$(setting JENKINS_PORT)
   port=${port:-8090}

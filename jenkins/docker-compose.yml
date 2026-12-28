@@ -7,6 +7,10 @@ services:
     image: shop-jenkins
     restart: unless-stopped
     mem_limit: 2g
+    # Changes with .env. Without it, Compose would not restart Jenkins for a new
+    # token, because the value of a secret is not part of its configuration.
+    labels:
+      settings: ${SETTINGS_FINGERPRINT:-}
     ports:
       # Not reachable from other computers. Prometheus uses the second address.
       - '127.0.0.1:${JENKINS_PORT:-8090}:8080'
@@ -17,6 +21,8 @@ services:
       DOCKERHUB_USERNAME: ${DOCKERHUB_USERNAME:-}
       DOCKER_NAMESPACE: ${DOCKER_NAMESPACE:-bouchibaahmed}
       SLACK_CHANNEL: ${SLACK_CHANNEL:-}
+      # Set by `make k8s-agents`
+      K8S_AGENTS: ${K8S_AGENTS:-false}
       PIPELINE_REPO: ${PIPELINE_REPO:-https://github.com/Bouchiba43/shop-microservices-cicd.git}
       PIPELINE_BRANCH: ${PIPELINE_BRANCH:-main}
       # The default of two minutes is too slow to follow a build in Grafana.
@@ -27,10 +33,20 @@ services:
       - DOCKERHUB_TOKEN
       - STAGING_DB_PASSWORD
       - PRODUCTION_DB_PASSWORD
-    # Optional, unlike a secret, which must exist. Also a file in /run/secrets.
+    # Optional, unlike a secret, which must exist. Also files in /run/secrets.
     configs:
       - source: slack-token
         target: /run/secrets/SLACK_TOKEN
+      - source: github-token
+        target: /run/secrets/GITHUB_TOKEN
+      - source: k8s-token
+        target: /run/secrets/K8S_TOKEN
+      - source: k8s-ca
+        target: /run/secrets/K8S_CA
+    networks:
+      default:
+      kubernetes:
+        aliases: [shop-jenkins]
     volumes:
       - jenkins-home:/var/jenkins_home
       - linux-agent-secret:/var/agent-secrets/linux-agent
@@ -90,9 +106,21 @@ secrets:
     environment: PRODUCTION_DB_PASSWORD
 
 configs:
+  # An empty file is not possible here
   slack-token:
-    # An empty file is not possible here
     content: ${SLACK_TOKEN:-none}
+  github-token:
+    content: ${GITHUB_TOKEN:-none}
+  k8s-token:
+    content: ${K8S_TOKEN:-none}
+  k8s-ca:
+    content: ${K8S_CA:-none}
+
+networks:
+  # The network of the kind cluster if it is used, or else an empty network
+  kubernetes:
+    name: ${K8S_NETWORK:-shop-jenkins_kubernetes}
+    external: ${K8S_AGENTS:-false}
 
 volumes:
   jenkins-home:
