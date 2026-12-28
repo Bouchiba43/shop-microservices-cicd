@@ -1,6 +1,7 @@
 blueocean:1.27.26
 configuration-as-code:2166.v72b_0b_61a_8482
 credentials-binding:728.v902a_273b_8947
+coverage:4.3708.vd0e5350ca_4b_8
 email-ext:2096.vb_ed60b_4f19a_5
 git:5.11.1
 job-dsl:3775.vcb_e6f48888f3
