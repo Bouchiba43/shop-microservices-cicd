@@ -115,7 +115,12 @@ pipeline {
             cleanup { cleanWs() }
           }
         }
+      }
+    }
 
+    // After the other tests: with them, the PC would not have enough memory.
+    stage('Tests on other machines') {
+      parallel {
         // Skipped when the agent is off: see "Windows agent" in the README.
         stage('Windows tests') {
           when {
