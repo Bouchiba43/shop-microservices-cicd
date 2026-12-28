@@ -49,11 +49,11 @@ function logBridgePlugin() {
           } catch { /* file not yet created */ }
         })
 
-        const ping = setInterval(() => { try { res.write(': ping\n\n') } catch {} }, 15000)
+        const ping = setInterval(() => { try { res.write(': ping\n\n') } catch { /* browser gone */ } }, 15000)
 
         const cleanup = () => {
           clearInterval(ping)
-          watchers.forEach(w => { try { w.close() } catch {} })
+          watchers.forEach(w => { try { w.close() } catch { /* already closed */ } })
         }
         req.on('close', cleanup)
         req.on('error', cleanup)

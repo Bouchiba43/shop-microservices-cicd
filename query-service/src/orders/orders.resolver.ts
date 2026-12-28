@@ -20,8 +20,13 @@ export class OrdersResolver {
     return data;
   }
 
-  @Query(() => Order, { nullable: true, description: 'Get a single order by id' })
-  async orderById(@Args('id', { type: () => ID }) id: string): Promise<Order | null> {
+  @Query(() => Order, {
+    nullable: true,
+    description: 'Get a single order by id',
+  })
+  async orderById(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Order | null> {
     try {
       const { data } = await firstValueFrom(
         this.http.get<Order>(
