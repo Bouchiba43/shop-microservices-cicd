@@ -228,6 +228,17 @@ The images come from Docker Hub. To use images built on this PC, run `make k8s-l
 
 `k8s/base` holds the files shared by both environments; `k8s/staging` and `k8s/production` hold the differences.
 
+### Temporary Jenkins agents
+
+Jenkins can also run a build in a new pod, deleted at the end. Jenkins must be running:
+
+```bash
+make k8s-agents   # create the account of Jenkins in the cluster
+make setup        # restart Jenkins with it
+```
+
+The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. Its account only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
+
 ## Monitoring
 
 Prometheus and Grafana watch Jenkins, staging and production. Start them with:
