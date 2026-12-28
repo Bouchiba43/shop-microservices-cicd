@@ -7,6 +7,10 @@ services:
     image: shop-jenkins
     restart: unless-stopped
     mem_limit: 2g
+    # Changes with .env. Without it, Compose would not restart Jenkins for a new
+    # token, because the value of a secret is not part of its configuration.
+    labels:
+      settings: ${SETTINGS_FINGERPRINT:-}
     ports:
       # Not reachable from other computers. Prometheus uses the second address.
       - '127.0.0.1:${JENKINS_PORT:-8090}:8080'
@@ -33,6 +37,8 @@ services:
     configs:
       - source: slack-token
         target: /run/secrets/SLACK_TOKEN
+      - source: github-token
+        target: /run/secrets/GITHUB_TOKEN
       - source: k8s-token
         target: /run/secrets/K8S_TOKEN
       - source: k8s-ca
@@ -103,6 +109,8 @@ configs:
   # An empty file is not possible here
   slack-token:
     content: ${SLACK_TOKEN:-none}
+  github-token:
+    content: ${GITHUB_TOKEN:-none}
   k8s-token:
     content: ${K8S_TOKEN:-none}
   k8s-ca:
