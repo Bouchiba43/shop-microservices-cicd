@@ -220,6 +220,26 @@ pipeline {
         }
       }
     }
+
+    // One deployment at a time: the job does not run two builds together.
+    stage('Staging') {
+      when {
+        beforeAgent true
+        expression { canPublish() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 10, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'staging-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh staging'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/staging.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
+      }
+    }
   }
 
   post {
