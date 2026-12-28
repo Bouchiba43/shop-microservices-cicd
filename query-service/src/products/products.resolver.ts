@@ -9,7 +9,9 @@ import { Product } from './product.model';
 export class ProductsResolver {
   constructor(private readonly http: HttpService) {}
 
-  @Query(() => [Product], { description: 'List all products from catalog-service' })
+  @Query(() => [Product], {
+    description: 'List all products from catalog-service',
+  })
   async products(): Promise<Product[]> {
     const { data } = await firstValueFrom(
       this.http.get<Product[]>(

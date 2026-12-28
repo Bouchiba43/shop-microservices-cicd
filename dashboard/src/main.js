@@ -1,7 +1,7 @@
 import './style.css'
 import { buildDiagram, setNodeStatus } from './diagram.js'
 import {
-  appendLog, clearLog,
+  clearLog,
   testListProducts, testCreateOrder, testListOrders,
   testProductsGraphQL, testListOrdersGraphQL,
 } from './runner.js'
