@@ -1,5 +1,7 @@
 # shop-microservices-cicd
 
+A small online shop uses this application to manage its catalogue, stock and orders. The operations team needs to release changes while orders are still coming in. Jenkins runs the build and tests before publishing container images, and the staging environment lets the team check a release before approving it for production.
+
 A NestJS microservices monorepo demonstrating REST, gRPC, Kafka, and GraphQL working together, fronted by an nginx API gateway and a real-time Vite dashboard.
 
 ## Architecture
@@ -208,6 +210,13 @@ docker compose -f docker-compose.prod.yml up -d --wait
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
 
+### Docker Hub images
+
+Use the same release tag for all six images when running a published build. The Compose file uses the `bouchibaahmed` Docker Hub namespace by default.
+
+- [Catalogue](https://hub.docker.com/r/bouchibaahmed/tp-catalog) · [Orders](https://hub.docker.com/r/bouchibaahmed/tp-order) · [Stock](https://hub.docker.com/r/bouchibaahmed/tp-stock)
+- [Notifications](https://hub.docker.com/r/bouchibaahmed/tp-notification) · [GraphQL query](https://hub.docker.com/r/bouchibaahmed/tp-query) · [Gateway and dashboard](https://hub.docker.com/r/bouchibaahmed/tp-gateway)
+
 ## Run on Kubernetes (optional)
 
 The same images also run in a local [kind](https://kind.sigs.k8s.io) cluster, with one namespace per environment. It needs Docker, `kind`, `kubectl` and about 3 GB of free memory.
@@ -246,3 +255,11 @@ cd monitoring && docker compose up -d
 Prometheus reads Jenkins at `host.docker.internal:8090/prometheus/`. The build counts restart from zero when Jenkins restarts.
 
 It reads the services through the gateway of each environment, at `host.docker.internal:8081/metrics/...` for staging and `:8082` for production.
+
+## Contributors and license
+
+- Ahmed Seddik Bouchiba worked on monitoring, code quality and coverage.
+- Firas Ben Said worked on the Jenkins pipeline and agents, deployments, and the Orders and GraphQL HTTP tests.
+- Issam Rouached worked on the catalogue tests, dashboard release badge, Jenkins trigger, timeout and retries, and documentation.
+
+The project is released under the [MIT License](LICENSE).

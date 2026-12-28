@@ -27,9 +27,14 @@ pipeline {
   options {
     timestamps()
     disableConcurrentBuilds()
+    timeout(time: 30, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '20'))
     // Only the first stage reads Git.
     skipDefaultCheckout()
+  }
+
+  triggers {
+    pollSCM('H/2 * * * *')
   }
 
   parameters {
@@ -210,7 +215,9 @@ pipeline {
               withCredentials([usernamePassword(credentialsId: 'dockerhub',
                                                 usernameVariable: 'DOCKERHUB_USER',
                                                 passwordVariable: 'DOCKERHUB_TOKEN')]) {
-                sh 'VERSION="$TAG" ci/push.sh "$IMAGE"'
+                retry(3) {
+                  sh 'VERSION="$TAG" ci/push.sh "$IMAGE"'
+                }
               }
             }
           }

@@ -215,8 +215,36 @@ function startSSE() {
 function pad(n) { return String(n).padStart(2, '0') }
 function esc(s) { return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;') }
 
+async function showDeploymentVersion() {
+  const badge = document.getElementById('deployment-version')
+
+  try {
+    const response = await fetch('/version', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!response.ok) throw new Error('Version request failed')
+
+    const { version, environment } = await response.json()
+    if (typeof version !== 'string' || !version.trim()) {
+      throw new Error('Missing version')
+    }
+
+    const label = typeof environment === 'string' && environment.trim()
+      ? environment.trim().toUpperCase()
+      : 'UNKNOWN'
+    badge.textContent = `${label} · ${version}`
+    if (label === 'STAGING' || label === 'PRODUCTION') {
+      badge.classList.add(`deployment-${label.toLowerCase()}`)
+    }
+  } catch {
+    badge.textContent = 'Version unavailable'
+  }
+}
+
 // ── bootstrap ─────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  void showDeploymentVersion()
   buildDiagram(document.getElementById('diagram-wrap'))
   renderServiceCards()
   renderTestButtons()
