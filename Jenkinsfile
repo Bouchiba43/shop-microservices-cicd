@@ -97,6 +97,18 @@ pipeline {
           }
         }
 
+        // Red when ESLint finds a mistake: no image is made.
+        stage('Code quality') {
+          agent { label 'linux && !docker' }
+          steps {
+            unstash 'source'
+            sh 'ci/lint.sh'
+          }
+          post {
+            cleanup { cleanWs() }
+          }
+        }
+
         stage('Coverage') {
           agent { label 'linux && !docker' }
           steps {
