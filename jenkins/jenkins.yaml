@@ -36,6 +36,17 @@ jenkins:
         remoteFS: /home/jenkins/agent
         launcher: inbound
         retentionStrategy: always
+    # Optional: created by `make windows-agent`, offline the rest of the time
+    - permanent:
+        name: windows-agent
+        labelString: windows
+        # Only for the stages that ask for Windows
+        mode: EXCLUSIVE
+        numExecutors: 1
+        remoteFS: C:\jenkins
+        launcher:
+          inbound:
+            webSocket: true
   securityRealm:
     local:
       allowsSignup: false

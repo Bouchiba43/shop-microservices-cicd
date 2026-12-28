@@ -5,6 +5,7 @@ DASHBOARD_DIR := $(ROOT_DIR)/dashboard
 
 SERVICES := catalog-service stock-service order-service notification-service query-service
 
+.PHONY: windows-agent windows-agent-stop windows-agent-remove
 .PHONY: setup setup-stop setup-remove up down stop start build migrate images logs status restart clean docker-up wait-kafka dashboard
 
 # Jenkins and the monitoring. Needs only Docker.
@@ -166,3 +167,14 @@ clean: down
 
 $(LOG_DIR) $(PID_DIR):
 	@mkdir -p $@
+
+# Windows agent of Jenkins, in a virtual machine. The ISO is needed the first time:
+#   make windows-agent ISO=/path/to/Win10.iso
+windows-agent:
+	@./windows-agent/agent.sh start "$(ISO)"
+
+windows-agent-stop:
+	@./windows-agent/agent.sh stop
+
+windows-agent-remove:
+	@./windows-agent/agent.sh remove
