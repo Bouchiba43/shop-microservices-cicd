@@ -1,5 +1,7 @@
 // Coverage of one service, unit and HTTP tests together.
 // Used by `npm run test:cov` in each service.
+const path = require('node:path');
+
 module.exports = {
   rootDir: process.cwd(),
   roots: ['<rootDir>/src', '<rootDir>/test'],
@@ -17,6 +19,11 @@ module.exports = {
     '!src/database/**',
   ],
   coverageDirectory: 'coverage',
-  // text: for the console. cobertura: for Jenkins.
-  coverageReporters: ['text', 'cobertura'],
+  // text: for the console. cobertura: for Jenkins, with paths from the root of the
+  // repository. Several services have a src/metrics.ts, which Jenkins would count
+  // as a single file.
+  coverageReporters: [
+    'text',
+    ['cobertura', { projectRoot: path.dirname(process.cwd()) }],
+  ],
 };

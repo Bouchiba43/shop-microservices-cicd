@@ -1,0 +1,81 @@
+# Where Jenkins creates its temporary agents. `make k8s-agents` applies this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jenkins-agents
+  labels:
+    # No root, no privileged pod and no access to the node, even if somebody
+    # changes pod.yaml in a pull request
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: limits
+  namespace: jenkins-agents
+spec:
+  hard:
+    # Jenkins runs at most 2 (jenkins.yaml). The third is one that is being deleted.
+    pods: '3'
+    limits.cpu: '9'
+    limits.memory: 6Gi
+---
+# Nothing connects to the agents: they connect to Jenkins.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: no-incoming-connection
+  namespace: jenkins-agents
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# The account of Jenkins: only the pods of this namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins
+  namespace: jenkins-agents
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: jenkins-token
+  namespace: jenkins-agents
+  annotations:
+    kubernetes.io/service-account.name: jenkins
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agents
+  namespace: jenkins-agents
+rules:
+  - apiGroups: ['']
+    resources: [pods]
+    verbs: [create, delete, get, list, watch]
+  - apiGroups: ['']
+    resources: [pods/exec]
+    verbs: [create, get]
+  - apiGroups: ['']
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: ['']
+    resources: [events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-agents
+  namespace: jenkins-agents
+subjects:
+  - kind: ServiceAccount
+    name: jenkins
+    namespace: jenkins-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agents
