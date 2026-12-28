@@ -153,6 +153,11 @@ dashboard:
 slack:
 	@./jenkins/slack.sh
 
+# Let Jenkins test the branches and pull requests: see jenkins/GITHUB.md
+.PHONY: github
+github:
+	@./jenkins/github.sh
+
 clean: down
 	@rm -rf $(LOG_DIR) $(PID_DIR)
 	@for svc in $(SERVICES); do rm -rf $$svc/dist; done
