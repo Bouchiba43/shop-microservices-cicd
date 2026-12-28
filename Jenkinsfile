@@ -133,7 +133,10 @@ pipeline {
             unstash 'source'
             dir('stock-service') {
               bat 'npm ci --no-audit --no-fund'
-              bat 'npm test'
+              // Yellow for a failed test, red for any other problem
+              catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
+                bat 'npm test'
+              }
             }
           }
           post {
@@ -159,7 +162,9 @@ pipeline {
             dir('catalog-service') {
               sh 'npm ci --no-audit --no-fund'
               sh 'npm run build'
-              sh 'npm test'
+              catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
+                sh 'npm test'
+              }
             }
           }
         }
