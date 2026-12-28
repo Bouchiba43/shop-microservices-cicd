@@ -48,8 +48,8 @@ Prometheus reads Jenkins every 15 seconds, and also the services of staging and 
 | Kubernetes | Updates without interruption, and goes back alone if the new version is not healthy. |
 | Pod agents | Each build starts on a clean machine, deleted at the end. |
 | Rollback job | **TODO (Firas)** |
-| Automatic trigger | **TODO (Issam)** |
-| Timeouts, retries | **TODO (Issam)** |
+| Automatic trigger | Jenkins polls Git every two minutes and starts a build when it detects a new commit. Builds of the same job run one at a time. |
+| Timeouts, retries | The pipeline stops after 30 minutes. Each Docker image push can be attempted up to three times to recover from brief failures. |
 
 ### GitHub Actions compared with Jenkins
 
@@ -74,7 +74,7 @@ We keep both. GitHub Actions gives a fast answer on each push. Jenkins does what
 
 **3. The coverage was wrong.** Jenkins showed 73.98%, but the reports of the services gave 70.30%. Several services have a file with the same path, `src/metrics.ts`, and Jenkins counted them as one. The reports now use paths from the root of the repository.
 
-**TODO (Firas, Issam):** replace one of these with a problem you met, if you prefer. The lab asks for three.
+**TODO (Firas):** replace one of these with a problem you met, if you prefer. The lab asks for three.
 
 ## Who did what
 
@@ -82,4 +82,4 @@ We keep both. GitHub Actions gives a fast answer on each push. Jenkins does what
 |:--|:------|
 | Ahmed Seddik Bouchiba | Corrections of the application, images, Jenkins configuration, monitoring, security scan, integration tests, coverage, Kubernetes, Windows agent |
 | Firas Ben Said | HTTP tests of orders and GraphQL, agents, **TODO: pipeline and deployments** |
-| Issam Rouached | Dependency checks, **TODO** |
+| Issam Rouached | Dependency checks, catalogue unit and HTTP tests, dashboard release badge, Jenkins polling, timeout and retries, README updates |
