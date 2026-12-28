@@ -64,7 +64,7 @@ images: build
 # Kubernetes, in a local kind cluster:
 #   make k8s-up
 #   make k8s-deploy ENV=staging VERSION=1.0.12
-.PHONY: k8s-up k8s-load k8s-deploy k8s-down
+.PHONY: k8s-up k8s-load k8s-deploy k8s-agents k8s-down
 k8s-up:
 	@./k8s/k8s.sh up
 
@@ -73,6 +73,10 @@ k8s-load:
 
 k8s-deploy:
 	@./k8s/k8s.sh deploy "$(ENV)" "$(VERSION)"
+
+# Let Jenkins run builds in temporary pods. Run `make setup` afterwards.
+k8s-agents:
+	@./k8s/k8s.sh agents
 
 k8s-down:
 	@./k8s/k8s.sh down

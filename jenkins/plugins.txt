@@ -6,6 +6,7 @@ email-ext:2096.vb_ed60b_4f19a_5
 git:5.11.1
 job-dsl:3775.vcb_e6f48888f3
 junit:1458.1460.vd53b_087eeb_2c
+kubernetes:4568.v451eb_61b_83ea_
 mailer:534.v1b_36f5864073
 pipeline-stage-view:2.41
 prometheus:886.v7c990f6321f3

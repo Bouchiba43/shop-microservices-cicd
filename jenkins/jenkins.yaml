@@ -6,6 +6,18 @@ jenkins:
   numExecutors: 0
   # Agents connect with WebSocket, on the web port.
   slaveAgentPort: -1
+  # Optional: temporary agents in the kind cluster, see `make k8s-agents`
+  clouds:
+    - kubernetes:
+        name: kubernetes
+        serverUrl: https://shop-control-plane:6443
+        serverCertificate: ${K8S_CA}
+        namespace: jenkins-agents
+        credentialsId: kubernetes-token
+        jenkinsUrl: http://shop-jenkins:8080/
+        webSocket: true
+        # Two pods at the same time
+        containerCapStr: '2'
   # Three executors each: a good compromise between speed and memory.
   nodes:
     - permanent:
@@ -42,6 +54,9 @@ jenkins:
           # Empty when Slack is not used: the pipeline then sends nothing
           - key: SLACK_CHANNEL
             value: ${SLACK_CHANNEL:-}
+          # true when the kind cluster can run builds
+          - key: K8S_AGENTS
+            value: ${K8S_AGENTS}
 
 credentials:
   system:
@@ -68,6 +83,11 @@ credentials:
               description: Slack, token of the app that posts the results
               scope: GLOBAL
               secret: ${SLACK_TOKEN:-}
+          - string:
+              id: kubernetes-token
+              description: Account of Jenkins in the kind cluster
+              scope: SYSTEM
+              secret: ${K8S_TOKEN}
 
 unclassified:
   location:
