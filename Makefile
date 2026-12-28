@@ -60,7 +60,7 @@ build:
 	@echo "Build complete."
 
 images: build
-	@docker compose -f docker-compose.prod.yml build
+	@docker compose -f deploy/compose.yml build
 
 # Kubernetes, in a local kind cluster:
 #   make k8s-up

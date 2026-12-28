@@ -160,7 +160,7 @@ pipeline {
               unstash 'source'
               // The gateway also serves the dashboard.
               unstash "dist-${IMAGE == 'gateway' ? 'dashboard' : IMAGE}"
-              sh 'VERSION="$TAG" docker compose -f docker-compose.prod.yml build "$IMAGE"'
+              sh 'VERSION="$TAG" docker compose -f deploy/compose.yml build "$IMAGE"'
               sh 'VERSION="$TAG" ci/scan.sh "$IMAGE"'
             }
           }

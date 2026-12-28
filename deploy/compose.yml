@@ -1,39 +1,44 @@
+# The whole application, from the images of one VERSION. One file for every
+# environment; what differs is in staging.env and production.env:
+#
+#   docker compose --env-file deploy/staging.env -f deploy/compose.yml up -d --wait
+#
+# DB_PASSWORD has no default value: PostgreSQL refuses to start without it. In
+# Jenkins it comes from the credentials.
+
+# Gives each environment its own containers, network and volumes
+name: shop-${APP_ENV:-local}
+
 x-database: &database
   DB_HOST: postgres
   DB_PORT: '5432'
   DB_USER: postgres
-  DB_PASS: postgres
+  DB_PASS: ${DB_PASSWORD:-}
   DB_NAME: tp_microservices
 
 services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: tp-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER:     postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
       POSTGRES_DB:       tp_microservices
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks:
-      - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
-    container_name: tp-zookeeper
     restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
-    networks:
-      - backend
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 2181"]
       interval: 10s
@@ -44,7 +49,6 @@ services:
 
   kafka:
     image: confluentinc/cp-kafka:7.6.1
-    container_name: tp-kafka
     restart: unless-stopped
     # Kafka gives up if it starts before ZooKeeper accepts connections.
     depends_on:
@@ -56,8 +60,6 @@ services:
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
-    networks:
-      - backend
     healthcheck:
       test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
       interval: 15s
@@ -67,19 +69,16 @@ services:
   stock-service:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-stock:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       args:
         SERVICE: stock-service
         PORT: '3003'
-    container_name: tp-stock
     restart: unless-stopped
     depends_on:
       catalog-migrate:
         condition: service_completed_successfully
     environment:
       <<: *database
-    networks:
-      - backend
 
   # Run once per deployment, before the services start.
   catalog-migrate:
@@ -91,8 +90,6 @@ services:
         condition: service_healthy
     environment:
       <<: *database
-    networks:
-      - backend
 
   order-migrate:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-order:${VERSION:-dev}
@@ -103,34 +100,28 @@ services:
         condition: service_healthy
     environment:
       <<: *database
-    networks:
-      - backend
 
   catalog-service:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-catalog:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       args:
         SERVICE: catalog-service
         PORT: '3001'
-    container_name: tp-catalog
     restart: unless-stopped
     depends_on:
       catalog-migrate:
         condition: service_completed_successfully
     environment:
       <<: *database
-    networks:
-      - backend
 
   order-service:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-order:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       args:
         SERVICE: order-service
         PORT: '3002'
-    container_name: tp-order
     restart: unless-stopped
     depends_on:
       order-migrate:
@@ -143,63 +134,50 @@ services:
       <<: *database
       KAFKA_BROKER:   kafka:9092
       STOCK_GRPC_URL: stock-service:5001
-    networks:
-      - backend
 
   notification-service:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-notification:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       args:
         SERVICE: notification-service
         PORT: '3004'
-    container_name: tp-notification
     restart: unless-stopped
     depends_on:
       kafka:
         condition: service_healthy
     environment:
       KAFKA_BROKER: kafka:9092
-    networks:
-      - backend
 
   query-service:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-query:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       args:
         SERVICE: query-service
         PORT: '3005'
-    container_name: tp-query
     restart: unless-stopped
     environment:
       CATALOG_URL:      http://catalog-service:3001
       ORDER_URL:        http://order-service:3002
       STOCK_URL:        http://stock-service:3003
       NOTIFICATION_URL: http://notification-service:3004
-    networks:
-      - backend
 
   # Dashboard and API on one port
   gateway:
     image: ${DOCKER_NAMESPACE:-bouchibaahmed}/tp-gateway:${VERSION:-dev}
     build:
-      context: .
+      context: ..
       dockerfile: gateway/Dockerfile
       args:
         APP_VERSION: ${VERSION:-dev}
-    container_name: tp-gateway
     restart: unless-stopped
     ports:
-      - '${GATEWAY_PORT:-8081}:8080'
+      # Not reachable from other computers. Prometheus uses the second address.
+      - '127.0.0.1:${GATEWAY_PORT:-8081}:8080'
+      - '${DOCKER_BRIDGE:-127.0.0.1}:${GATEWAY_PORT:-8081}:8080'
     environment:
       APP_ENV: ${APP_ENV:-local}
-    networks:
-      - backend
 
 volumes:
   postgres_data:
-
-networks:
-  backend:
-    driver: bridge

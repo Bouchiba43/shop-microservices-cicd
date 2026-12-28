@@ -9,7 +9,7 @@ resources:
   - gateway.yaml
   - network.yaml
 
-# Same settings as docker-compose.prod.yml
+# Same settings as deploy/compose.yml
 configMapGenerator:
   - name: settings
     literals:

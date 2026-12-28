@@ -20,4 +20,4 @@ export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
 printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
-docker compose -f docker-compose.prod.yml push "$service"
+docker compose -f deploy/compose.yml push "$service"
