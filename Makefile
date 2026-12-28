@@ -149,6 +149,11 @@ dashboard:
 slack:
 	@./jenkins/slack.sh
 
+# Creates report.pdf from report/report.md
+.PHONY: report
+report:
+	@./report/build.sh
+
 clean: down
 	@rm -rf $(LOG_DIR) $(PID_DIR)
 	@for svc in $(SERVICES); do rm -rf $$svc/dist; done
