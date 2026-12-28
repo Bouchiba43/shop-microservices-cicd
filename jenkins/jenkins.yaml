@@ -83,6 +83,13 @@ credentials:
               description: Slack, token of the app that posts the results
               scope: GLOBAL
               secret: ${SLACK_TOKEN:-}
+          - usernamePassword:
+              id: github
+              description: GitHub, reads the branches and shows the result on the commits
+              scope: GLOBAL
+              # GitHub only looks at the token
+              username: jenkins
+              password: ${GITHUB_TOKEN:-}
           - string:
               id: kubernetes-token
               description: Account of Jenkins in the kind cluster

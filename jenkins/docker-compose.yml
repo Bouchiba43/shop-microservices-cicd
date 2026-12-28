@@ -33,6 +33,8 @@ services:
     configs:
       - source: slack-token
         target: /run/secrets/SLACK_TOKEN
+      - source: github-token
+        target: /run/secrets/GITHUB_TOKEN
       - source: k8s-token
         target: /run/secrets/K8S_TOKEN
       - source: k8s-ca
@@ -103,6 +105,8 @@ configs:
   # An empty file is not possible here
   slack-token:
     content: ${SLACK_TOKEN:-none}
+  github-token:
+    content: ${GITHUB_TOKEN:-none}
   k8s-token:
     content: ${K8S_TOKEN:-none}
   k8s-ca:
