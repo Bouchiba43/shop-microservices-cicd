@@ -2,13 +2,22 @@
 //
 // `linux && !docker` is linux-agent: docker-agent also has the label linux, and is
 // kept for the images and the deployments.
+//
+// `cleanup` runs like `always`, but after it: the workspace is deleted last, even
+// when a report is missing.
+
+// The images are made only from a green build of the main job. The other job, which
+// tests branches and pull requests with this same file, has a BRANCH_NAME.
+def canPublish() {
+  return env.BRANCH_NAME == null && currentBuild.currentResult == 'SUCCESS'
+}
 
 def notifySlack(String color, String result) {
   if (!env.SLACK_CHANNEL) {
     echo 'Slack is not set up: no message sent'
     return
   }
-  slackSend(color: color, message: "${result}: <${env.BUILD_URL}|${env.JOB_NAME} #${env.BUILD_NUMBER}>")
+  slackSend(color: color, message: "${result}: version ${env.TAG} - <${env.BUILD_URL}|${env.JOB_NAME} #${env.BUILD_NUMBER}>")
 }
 
 pipeline {
@@ -23,12 +32,29 @@ pipeline {
     skipDefaultCheckout()
   }
 
+  parameters {
+    choice(name: 'DEPLOY_ENV', choices: ['staging', 'production'],
+           description: 'staging: deploy to staging only. production: staging, then production after an approval.')
+    string(name: 'RELEASE_VERSION', defaultValue: '1.0', trim: true,
+           description: 'Start of the version, for example 1.0. The build number is added: 1.0.42')
+  }
+
+  environment {
+    TAG = "${params.RELEASE_VERSION}.${env.BUILD_NUMBER}"
+  }
+
   stages {
     // Read Git once, so that every stage works on the same commit even if someone
     // pushes during the build.
     stage('Checkout') {
       agent { label 'linux && !docker' }
       steps {
+        script {
+          if (!(params.RELEASE_VERSION ==~ /\d+\.\d+/)) {
+            error "RELEASE_VERSION must look like 1.0, not '${params.RELEASE_VERSION}'"
+          }
+          currentBuild.displayName = env.TAG
+        }
         checkout scm
         stash name: 'source'
       }
@@ -95,6 +121,102 @@ pipeline {
             }
             cleanup { cleanWs() }
           }
+        }
+      }
+    }
+
+    // Once for all the scans
+    stage('Scan database') {
+      when {
+        beforeAgent true
+        expression { canPublish() }
+      }
+      agent { label 'docker' }
+      steps {
+        unstash 'source'
+        sh 'ci/scan.sh --prepare'
+      }
+      post {
+        cleanup { cleanWs() }
+      }
+    }
+
+    // Nothing is published here: one image could pass while another one fails.
+    stage('Images') {
+      when { expression { canPublish() } }
+      failFast true
+      matrix {
+        agent { label 'docker' }
+        axes {
+          axis {
+            name 'IMAGE'
+            values 'catalog-service', 'order-service', 'stock-service',
+                   'notification-service', 'query-service', 'gateway'
+          }
+        }
+        stages {
+          stage('Build and scan') {
+            steps {
+              unstash 'source'
+              // The gateway also serves the dashboard.
+              unstash "dist-${IMAGE == 'gateway' ? 'dashboard' : IMAGE}"
+              sh 'VERSION="$TAG" docker compose -f docker-compose.prod.yml build "$IMAGE"'
+              sh 'VERSION="$TAG" ci/scan.sh "$IMAGE"'
+            }
+          }
+        }
+        post {
+          always { archiveArtifacts artifacts: 'reports/trivy-*.txt', allowEmptyArchive: true }
+          cleanup { cleanWs() }
+        }
+      }
+    }
+
+    // The six images together, with a real PostgreSQL and Kafka
+    stage('Integration tests') {
+      when {
+        beforeAgent true
+        expression { canPublish() }
+      }
+      agent { label 'docker' }
+      steps {
+        unstash 'source'
+        sh 'VERSION="$TAG" ci/integration.sh'
+      }
+      post {
+        always {
+          junit 'reports/integration.xml'
+          archiveArtifacts artifacts: 'reports/integration.*', fingerprint: true
+        }
+        cleanup { cleanWs() }
+      }
+    }
+
+    stage('Push') {
+      when { expression { canPublish() } }
+      matrix {
+        agent { label 'docker' }
+        axes {
+          axis {
+            name 'IMAGE'
+            values 'catalog-service', 'order-service', 'stock-service',
+                   'notification-service', 'query-service', 'gateway'
+          }
+        }
+        stages {
+          stage('Push to Docker Hub') {
+            steps {
+              unstash 'source'
+              withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                                                usernameVariable: 'DOCKERHUB_USER',
+                                                passwordVariable: 'DOCKERHUB_TOKEN')]) {
+                sh 'VERSION="$TAG" ci/push.sh "$IMAGE"'
+              }
+            }
+          }
+        }
+        post {
+          cleanup { cleanWs() }
         }
       }
     }
