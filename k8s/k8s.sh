@@ -33,6 +33,19 @@ up() {
   else
     (umask 077 && kind create cluster --config cluster.yaml --kubeconfig "$KUBECONFIG" --wait 120s)
   fi
+  check_network
+}
+
+# kind can report a ready cluster whose network does not work.
+check_network() {
+  kubectl -n kube-system rollout status daemonset/kube-proxy --timeout=60s > /dev/null 2>&1 &&
+    kubectl -n kube-system rollout status deployment/coredns --timeout=60s > /dev/null 2>&1 && return
+
+  if grep -q 'too many open files' <<< "$(kubectl -n kube-system logs -l k8s-app=kube-proxy --tail=20 2> /dev/null)"; then
+    fail "This PC allows too few inotify instances for the cluster. Raise the limit until the next restart, then run the command again:
+  sudo sysctl fs.inotify.max_user_instances=512"
+  fi
+  fail "The network of the cluster does not work: kubectl --kubeconfig k8s/kubeconfig -n kube-system get pods"
 }
 
 load() {
