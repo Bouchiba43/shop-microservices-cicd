@@ -27,6 +27,8 @@ services:
       POSTGRES_DB:       tp_microservices
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Written by deploy.sh before each update of production
+      - postgres_backups:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 10s
@@ -193,3 +195,4 @@ services:
 
 volumes:
   postgres_data:
+  postgres_backups:
