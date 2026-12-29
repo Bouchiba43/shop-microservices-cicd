@@ -1,25 +1,7 @@
-# Used by ci/integration.sh on top of docker-compose.prod.yml.
-# No fixed names and no published port, so that it can run next to staging and
-# production.
+# Used by ci/integration.sh on top of deploy/compose.yml.
+# No published port, so that it can run next to staging and production.
 services:
-  postgres:
-    container_name: !reset null
-  zookeeper:
-    container_name: !reset null
-  kafka:
-    container_name: !reset null
-  stock-service:
-    container_name: !reset null
-  catalog-service:
-    container_name: !reset null
-  order-service:
-    container_name: !reset null
-  notification-service:
-    container_name: !reset null
-  query-service:
-    container_name: !reset null
   gateway:
-    container_name: !reset null
     ports: !reset []
     environment:
       APP_ENV: integration

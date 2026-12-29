@@ -9,9 +9,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export VERSION=${VERSION:?set VERSION}
+# Only for this temporary database, which publishes no port
+export DB_PASSWORD=integration
 project=shop-it-${BUILD_NUMBER:-local}
 compose() {
-  docker compose --progress quiet -p "$project" -f docker-compose.prod.yml -f ci/compose.integration.yml "$@"
+  docker compose --progress quiet -p "$project" -f deploy/compose.yml -f ci/compose.integration.yml "$@"
 }
 
 cleanup() {

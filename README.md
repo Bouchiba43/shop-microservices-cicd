@@ -187,7 +187,7 @@ Each protocol is chosen for a different communication need:
 
 ## Run everything in Docker
 
-`docker-compose.prod.yml` starts the whole application behind one gateway, on port 8081 by default:
+`deploy/compose.yml` starts the whole application behind one gateway, on port 8081 by default:
 
 | Address | Content |
 |---|---|
@@ -201,10 +201,27 @@ Each protocol is chosen for a different communication need:
 
 ```bash
 make images                                          # Compile the code and build the six images
-docker compose -f docker-compose.prod.yml up -d --wait
+DB_PASSWORD=local docker compose -f deploy/compose.yml up -d --wait
 ```
 
 `--wait` returns when every service is healthy. Set `GATEWAY_PORT` to use another port and `VERSION` to choose the image tag.
+
+### Staging and production
+
+Both use this same file, each with its own settings, database and network, so they can run at the same time:
+
+| Environment | Settings | Address |
+|---|---|---|
+| Staging | `deploy/staging.env` | http://localhost:8081 |
+| Production | `deploy/production.env` | http://localhost:8082 |
+
+```bash
+export DB_PASSWORD=...           # not in Git; Jenkins takes it from its credentials
+export DOCKER_BRIDGE=127.0.0.1   # only with Docker Desktop (Mac or Windows)
+VERSION=1.0.12 docker compose --env-file deploy/staging.env -f deploy/compose.yml up -d --wait
+```
+
+PostgreSQL keeps the password of its first start: to change it later, change it in the database too.
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
 
