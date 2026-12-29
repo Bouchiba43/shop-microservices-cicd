@@ -14,6 +14,10 @@ async function bootstrap() {
       client: {
         clientId: 'notification-service',
         brokers: [process.env.KAFKA_BROKER ?? 'localhost:9092'],
+        // A new Kafka can need more time than the default 10 seconds before it
+        // accepts consumer groups. After its last try, KafkaJS stops for good.
+        // These values keep trying for about one minute.
+        retry: { retries: 15, maxRetryTime: 5000 },
       },
       consumer: {
         groupId: 'notification-service-group',
