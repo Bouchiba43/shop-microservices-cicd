@@ -122,6 +122,90 @@ pipeline {
             cleanup { cleanWs() }
           }
         }
+
+        // Red when ESLint finds a mistake: no image is made.
+        stage('Code quality') {
+          agent { label 'linux && !docker' }
+          steps {
+            unstash 'source'
+            sh 'ci/lint.sh'
+          }
+          post {
+            cleanup { cleanWs() }
+          }
+        }
+
+        stage('Coverage') {
+          agent { label 'linux && !docker' }
+          steps {
+            unstash 'source'
+            sh 'ci/coverage.sh'
+          }
+          post {
+            // Yellow when the tests run less than 70% of the lines
+            success {
+              recordCoverage(
+                tools: [[parser: 'COBERTURA', pattern: '*/coverage/cobertura-coverage.xml']],
+                sourceCodeRetention: 'LAST_BUILD',
+                qualityGates: [[threshold: 70.0, metric: 'LINE', baseline: 'PROJECT', criticality: 'UNSTABLE']]
+              )
+            }
+            cleanup { cleanWs() }
+          }
+        }
+      }
+    }
+
+    // After the other tests: with them, the PC would not have enough memory.
+    stage('Tests on other machines') {
+      parallel {
+        // Skipped when the agent is off: see "Windows agent" in the README.
+        stage('Windows tests') {
+          when {
+            beforeAgent true
+            expression { nodesByLabel('windows').size() > 0 }
+          }
+          agent { label 'windows' }
+          options { timeout(time: 10, unit: 'MINUTES') }
+          steps {
+            unstash 'source'
+            dir('stock-service') {
+              bat 'npm ci --no-audit --no-fund'
+              // Yellow for a failed test, red for any other problem
+              catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
+                bat 'npm test'
+              }
+            }
+          }
+          post {
+            cleanup { cleanWs() }
+          }
+        }
+
+        // Skipped without the cluster: see "Temporary Jenkins agents" in the README.
+        stage('Tests in a pod') {
+          when {
+            beforeAgent true
+            environment name: 'K8S_AGENTS', value: 'true'
+          }
+          agent {
+            kubernetes {
+              yamlFile 'k8s/agents/pod.yaml'
+              defaultContainer 'node'
+            }
+          }
+          options { timeout(time: 10, unit: 'MINUTES') }
+          steps {
+            unstash 'source'
+            dir('catalog-service') {
+              sh 'npm ci --no-audit --no-fund'
+              sh 'npm run build'
+              catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
+                sh 'npm test'
+              }
+            }
+          }
+        }
       }
     }
 

@@ -26,12 +26,13 @@ vm() { virsh -q -c qemu:///session "$@"; }
 setting() { sed -n "s/^$1=//p" "$JENKINS_ENV"; }
 
 tf() {
+  # First, because the first download can be longer than the timeout below
+  terraform init -input=false -reconfigure -backend-config="path=$DATA/terraform.tfstate" > /dev/null
   # Fedora splits libvirt into several services. Terraform needs the single
   # entry point, which virtproxyd provides; it stops by itself when unused.
   if [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/libvirt/libvirt-sock" ] && command -v virtproxyd > /dev/null; then
     virtproxyd --daemon --timeout 120
   fi
-  terraform init -input=false -reconfigure -backend-config="path=$DATA/terraform.tfstate" > /dev/null
   terraform "$1" -input=false -auto-approve \
     -var "windows_iso=$(cat "$DATA/windows-iso")" -var "setup_iso=$DATA/setup.iso" \
     -var "data_dir=$DATA/disk" -var "memory_gb=$MEMORY_GB" -var "running=${2:-true}"
