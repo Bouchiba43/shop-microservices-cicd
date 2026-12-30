@@ -1,0 +1,32 @@
+# One temporary agent. Jenkins creates it for a build and deletes it afterwards.
+apiVersion: v1
+kind: Pod
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    # Runs the commands of the pipeline
+    - name: node
+      image: node:22-slim
+      command: [sleep, infinity]
+      env:
+        - { name: npm_config_cache, value: /tmp/npm }
+      resources:
+        requests: { cpu: 500m, memory: 512Mi }
+        limits: { cpu: '2', memory: 1536Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+    # Talks to Jenkins. This name is required.
+    - name: jnlp
+      image: jenkins/inbound-agent:3398.v6017b_7079644-2-jdk21
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { cpu: '1', memory: 512Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }

@@ -189,7 +189,7 @@ Each protocol is chosen for a different communication need:
 
 ## Run everything in Docker
 
-`docker-compose.prod.yml` starts the whole application behind one gateway, on port 8081 by default:
+`deploy/compose.yml` starts the whole application behind one gateway, on port 8081 by default:
 
 | Address | Content |
 |---|---|
@@ -203,10 +203,27 @@ Each protocol is chosen for a different communication need:
 
 ```bash
 make images                                          # Compile the code and build the six images
-docker compose -f docker-compose.prod.yml up -d --wait
+DB_PASSWORD=local docker compose -f deploy/compose.yml up -d --wait
 ```
 
 `--wait` returns when every service is healthy. Set `GATEWAY_PORT` to use another port and `VERSION` to choose the image tag.
+
+### Staging and production
+
+Both use this same file, each with its own settings, database and network, so they can run at the same time:
+
+| Environment | Settings | Address |
+|---|---|---|
+| Staging | `deploy/staging.env` | http://localhost:8081 |
+| Production | `deploy/production.env` | http://localhost:8082 |
+
+```bash
+export DB_PASSWORD=...           # not in Git; Jenkins takes it from its credentials
+export DOCKER_BRIDGE=127.0.0.1   # only with Docker Desktop (Mac or Windows)
+VERSION=1.0.12 docker compose --env-file deploy/staging.env -f deploy/compose.yml up -d --wait
+```
+
+PostgreSQL keeps the password of its first start: to change it later, change it in the database too.
 
 The five services share the `Dockerfile` at the root. The gateway and dashboard use `gateway/Dockerfile`.
 
@@ -237,6 +254,17 @@ The images come from Docker Hub. To use images built on this PC, run `make k8s-l
 
 `k8s/base` holds the files shared by both environments; `k8s/staging` and `k8s/production` hold the differences.
 
+### Temporary Jenkins agents
+
+Jenkins can also run a build in a new pod, deleted at the end. Jenkins must be running:
+
+```bash
+make k8s-agents   # create the account of Jenkins in the cluster
+make setup        # restart Jenkins with it
+```
+
+The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. Its account only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
+
 ## Monitoring
 
 Prometheus and Grafana watch Jenkins, staging and production. Start them with:
@@ -255,6 +283,23 @@ cd monitoring && docker compose up -d
 Prometheus reads Jenkins at `host.docker.internal:8090/prometheus/`. The build counts restart from zero when Jenkins restarts.
 
 It reads the services through the gateway of each environment, at `host.docker.internal:8081/metrics/...` for staging and `:8082` for production.
+
+## Windows agent (optional)
+
+A Windows virtual machine that runs the unit tests of one service, to prove that the code also works on Windows. Terraform creates it, and Windows installs itself without any question.
+
+It needs a Linux PC with KVM, libvirt, Terraform and `xorriso`, 4 GB of free memory, 15 GB of disk, and a [Windows 10 ISO](https://www.microsoft.com/software-download/windows10ISO). Jenkins must be running.
+
+```bash
+make windows-agent ISO=/path/to/Win10.iso   # the first time: installs Windows
+make windows-agent                          # later: starts it again
+make windows-agent-stop                     # switches it off and frees its memory
+make windows-agent-remove                   # deletes it
+```
+
+The first start takes about 10 minutes, the next ones less than a minute.
+
+The pipeline does not need it: when the agent is offline, its stage is skipped. Windows is not activated, and its updates are off, so use it only for these tests.
 
 ## Contributors and license
 
