@@ -24,6 +24,27 @@ def notifySlack(String color, String result) {
   slackSend(color: color, message: "${result}: version ${env.TAG} - <${env.BUILD_URL}|${env.JOB_NAME} #${env.BUILD_NUMBER}>")
 }
 
+def notifyEmail(String result) {
+  // Without this, a problem with the mail server would make a green build red.
+  try {
+    mail(
+      to: 'team@shop.local',
+      subject: "${result}: shop ${env.TAG}",
+      body: """\
+Result: ${result}
+Version: ${env.TAG}
+Environment: ${params.DEPLOY_ENV}
+Duration: ${currentBuild.durationString.replace(' and counting', '')}
+
+Build: ${env.BUILD_URL}
+Log: ${env.BUILD_URL}console
+"""
+    )
+  } catch (Exception error) {
+    echo "The email was not sent: ${error.message}"
+  }
+}
+
 pipeline {
   // Each stage chooses its agent.
   agent none
@@ -286,8 +307,19 @@ pipeline {
   }
 
   post {
-    success { notifySlack('good', 'Success') }
-    unstable { notifySlack('warning', 'Unstable') }
-    failure { notifySlack('danger', 'Failure') }
+    success {
+      notifySlack('good', 'Success')
+      notifyEmail('Success')
+    }
+    unstable {
+      notifySlack('warning', 'Unstable')
+      notifyEmail('Unstable')
+    }
+    failure {
+      notifySlack('danger', 'Failure')
+      notifyEmail('Failure')
+    }
+    // Also when nobody approves the deployment to production
+    aborted { notifyEmail('Aborted') }
   }
 }

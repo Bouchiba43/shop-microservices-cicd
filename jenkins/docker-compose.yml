@@ -52,6 +52,17 @@ services:
       - linux-agent-secret:/var/agent-secrets/linux-agent
       - docker-agent-secret:/var/agent-secrets/docker-agent
 
+  # Receives the emails of Jenkins and shows them. Nothing goes to the Internet.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8025:8025'
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+
   linux-agent:
     build:
       context: ../agents
@@ -126,6 +137,7 @@ networks:
 
 volumes:
   jenkins-home:
+  mailpit-data:
   linux-agent-secret:
   docker-agent-secret:
   npm-cache:

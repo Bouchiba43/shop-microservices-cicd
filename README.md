@@ -44,11 +44,12 @@ Only Docker is needed, with about 8 GB of memory. On Windows, run the commands i
 make setup           # or ./setup.sh
 ```
 
-It creates the settings with random passwords, asks for a Docker Hub token (press Enter to skip it), then starts Jenkins, Prometheus and Grafana:
+It creates the settings with random passwords, asks for a Docker Hub token (press Enter to skip it), then starts Jenkins, Mailpit, Prometheus and Grafana:
 
 | Address | Content |
 |---|---|
 | http://localhost:8090 | Jenkins, user `admin`. The password is in `jenkins/.env` |
+| http://localhost:8025 | Mailpit: the email that Jenkins sends at the end of each build |
 | http://localhost:3000 | Grafana, user `admin`, password `admin` |
 | http://localhost:9090 | Prometheus |
 

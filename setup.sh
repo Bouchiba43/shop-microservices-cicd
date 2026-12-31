@@ -114,7 +114,7 @@ start() {
   local port
   port=$(setting JENKINS_PORT)
   port=${port:-8090}
-  check_ports "$port" 9090 3000
+  check_ports "$port" 8025 9090 3000
 
   say "Starting Jenkins (the first time takes several minutes)"
   jenkins up --detach --build --wait --wait-timeout 300
@@ -127,6 +127,7 @@ start() {
 Ready.
 
   Jenkins      http://localhost:$port    user: $(setting JENKINS_ADMIN_USER), password: see $ENV_FILE
+  Emails       http://localhost:8025
   Grafana      http://localhost:3000    admin / admin
   Prometheus   http://localhost:9090/targets
 
