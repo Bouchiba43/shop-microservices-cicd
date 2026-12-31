@@ -218,7 +218,21 @@ Both use this same file, each with its own settings, database and network, so th
 ```bash
 export DB_PASSWORD=...           # not in Git; Jenkins takes it from its credentials
 export DOCKER_BRIDGE=127.0.0.1   # only with Docker Desktop (Mac or Windows)
-VERSION=1.0.12 docker compose --env-file deploy/staging.env -f deploy/compose.yml up -d --wait
+VERSION=1.0.12 deploy/deploy.sh staging
+```
+
+The script downloads the images, runs the migrations, waits for the health checks, then runs a quick test (`deploy/smoke.mjs`). It fails if one of them fails. The pipeline uses the same script.
+
+To deploy to production, choose `production` in **Build with Parameters**. After staging, the pipeline waits up to 15 minutes for an approval, then deploys the same images. In production the script also:
+
+- saves the database before the update, and keeps the last five backups;
+- brings back the previous version if the new one fails. The build is still red.
+
+Going back does not undo the changes to the database tables, because orders made since then would be lost. A migration must therefore also work with the previous version. To restore a backup by hand, which **replaces all the data** of production:
+
+```bash
+docker exec shop-production-postgres-1 ls /backups
+docker exec shop-production-postgres-1 pg_restore -U postgres --clean --if-exists --single-transaction -d tp_microservices /backups/NAME.dump
 ```
 
 PostgreSQL keeps the password of its first start: to change it later, change it in the database too.
@@ -245,6 +259,12 @@ The images come from Docker Hub. To use images built on this PC, run `make k8s-l
 
 `k8s/base` holds the files shared by both environments; `k8s/staging` and `k8s/production` hold the differences.
 
+### Deploy from the pipeline
+
+After `make k8s-agents` and `make setup` (see below), choose `kubernetes` for `PLATFORM` in **Build with Parameters**. Staging, the approval and production then work as usual, but in the cluster: staging on port 8083, production on port 8084. `docker` stays the default.
+
+A temporary pod runs `k8s/k8s.sh deploy`. Its account (`k8s/agents/deployer.yaml`) can only change the `staging` and `production` namespaces, so Jenkins stores no administrator access to the cluster. Unlike `deploy/deploy.sh`, it does not save the database before an update of production.
+
 ### Temporary Jenkins agents
 
 Jenkins can also run a build in a new pod, deleted at the end. Jenkins must be running:
@@ -254,7 +274,7 @@ make k8s-agents   # create the account of Jenkins in the cluster
 make setup        # restart Jenkins with it
 ```
 
-The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. Its account only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
+The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. The account of Jenkins only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
 
 ## Monitoring
 

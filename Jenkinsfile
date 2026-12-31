@@ -12,6 +12,14 @@ def canPublish() {
   return env.BRANCH_NAME == null && currentBuild.currentResult == 'SUCCESS'
 }
 
+def toProduction() {
+  return params.DEPLOY_ENV == 'production' && canPublish()
+}
+
+def onKubernetes() {
+  return params.PLATFORM == 'kubernetes'
+}
+
 def notifySlack(String color, String result) {
   if (!env.SLACK_CHANNEL) {
     echo 'Slack is not set up: no message sent'
@@ -35,6 +43,8 @@ pipeline {
   parameters {
     choice(name: 'DEPLOY_ENV', choices: ['staging', 'production'],
            description: 'staging: deploy to staging only. production: staging, then production after an approval.')
+    choice(name: 'PLATFORM', choices: ['docker', 'kubernetes'],
+           description: 'Where to deploy. kubernetes needs the local cluster: make k8s-up, make k8s-agents, make setup.')
     string(name: 'RELEASE_VERSION', defaultValue: '1.0', trim: true,
            description: 'Start of the version, for example 1.0. The build number is added: 1.0.42')
   }
@@ -52,6 +62,9 @@ pipeline {
         script {
           if (!(params.RELEASE_VERSION ==~ /\d+\.\d+/)) {
             error "RELEASE_VERSION must look like 1.0, not '${params.RELEASE_VERSION}'"
+          }
+          if (onKubernetes() && env.K8S_AGENTS != 'true') {
+            error 'PLATFORM is kubernetes, but Jenkins does not know the cluster. Run: make k8s-up, make k8s-agents, make setup'
           }
           currentBuild.displayName = env.TAG
         }
@@ -302,6 +315,104 @@ pipeline {
         post {
           cleanup { cleanWs() }
         }
+      }
+    }
+
+    // One deployment at a time: the job does not run two builds together.
+    stage('Staging') {
+      when {
+        beforeAgent true
+        expression { canPublish() && !onKubernetes() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 10, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'staging-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh staging'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/staging.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
+      }
+    }
+
+    // In a temporary pod. Its account can only change the staging and production
+    // namespaces, so Jenkins keeps no password of the cluster. k8s.sh brings back the
+    // previous version if the new one fails.
+    stage('Staging on Kubernetes') {
+      when {
+        beforeAgent true
+        expression { canPublish() && onKubernetes() }
+      }
+      agent {
+        kubernetes {
+          yamlFile 'k8s/agents/deploy.yaml'
+          defaultContainer 'kubectl'
+        }
+      }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        sh 'k8s/k8s.sh deploy staging "$TAG"'
+      }
+    }
+
+    // Waits without an agent. It is a separate stage so that its time limit never
+    // stops a deployment. No answer or "Abort": production does not change.
+    stage('Approval') {
+      when {
+        beforeInput true
+        expression { toProduction() }
+      }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      input {
+        // Jenkins prepares this text at the start of the build, before TAG exists.
+        message "Deploy version ${params.RELEASE_VERSION}.${env.BUILD_NUMBER} to production? Staging runs it: http://localhost:${params.PLATFORM == 'kubernetes' ? 8083 : 8081}"
+        ok 'Deploy'
+      }
+      steps {
+        echo "Version ${env.TAG} is approved"
+      }
+    }
+
+    // The same images as staging. If they fail, deploy.sh brings back the previous
+    // version and the build is red.
+    stage('Production') {
+      when {
+        beforeAgent true
+        expression { toProduction() && !onKubernetes() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'production-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh production'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/production.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
+      }
+    }
+
+    stage('Production on Kubernetes') {
+      when {
+        beforeAgent true
+        expression { toProduction() && onKubernetes() }
+      }
+      agent {
+        kubernetes {
+          yamlFile 'k8s/agents/deploy.yaml'
+          defaultContainer 'kubectl'
+        }
+      }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        sh 'k8s/k8s.sh deploy production "$TAG"'
       }
     }
   }

@@ -18,6 +18,10 @@ DOCKER_NAMESPACE=${DOCKER_NAMESPACE:-bouchibaahmed}
 # cluster by mistake.
 export KUBECONFIG=${SHOP_KUBECONFIG:-$PWD/kubeconfig}
 
+# In a pod of Jenkins, kubectl uses the account of the pod, and no file.
+IN_POD=${KUBERNETES_SERVICE_HOST:+yes}
+[ -z "$IN_POD" ] || unset KUBECONFIG
+
 say() { printf '==> %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -101,7 +105,7 @@ deploy() {
   local env=${1:-} tag=${2:-} manifests before
   [ "$env" = staging ] || [ "$env" = production ] || fail "Choose staging or production."
   check_tag "$tag"
-  [ -f "$KUBECONFIG" ] || fail "Create the cluster first: make k8s-up"
+  [ -n "$IN_POD" ] || [ -f "$KUBECONFIG" ] || fail "Create the cluster first: make k8s-up"
 
   # From here, every command works in the namespace of this environment only.
   kubectl() { command kubectl --namespace "$env" "$@"; }
@@ -149,7 +153,9 @@ jenkins_settings() {
 agents() {
   [ -f "$JENKINS_ENV" ] || fail "Start Jenkins first: make setup"
   up
-  kubectl apply -f agents/namespace.yaml > /dev/null
+  # The account of the deployments has rights in these two, so they come first.
+  kubectl apply -f staging/namespace.yaml -f production/namespace.yaml > /dev/null
+  kubectl apply -f agents/namespace.yaml -f agents/deployer.yaml > /dev/null
 
   # Kubernetes fills in the token a moment after the creation
   local token=''

@@ -1,0 +1,45 @@
+# The temporary agent that deploys to the cluster (stages "... on Kubernetes").
+apiVersion: v1
+kind: Pod
+spec:
+  # See deployer.yaml
+  serviceAccountName: deployer
+  automountServiceAccountToken: true
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile: { type: RuntimeDefault }
+  volumes:
+    - name: tools
+      emptyDir: {}
+  initContainers:
+    # The image of kubectl has no bash, so only the program is taken from it.
+    - name: get-kubectl
+      image: alpine/kubectl:1.35.2
+      command: [cp, /usr/local/bin/kubectl, /tools/kubectl]
+      volumeMounts:
+        - { name: tools, mountPath: /tools }
+      resources: &small
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { cpu: 500m, memory: 256Mi }
+      securityContext: &locked
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+  containers:
+    - name: kubectl
+      image: node:22-slim
+      command: [sleep, infinity]
+      env:
+        - { name: PATH, value: '/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' }
+      volumeMounts:
+        - { name: tools, mountPath: /tools }
+      resources: *small
+      securityContext: *locked
+    # Talks to Jenkins. This name is required.
+    - name: jnlp
+      image: jenkins/inbound-agent:3398.v6017b_7079644-2-jdk21
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { cpu: '1', memory: 512Mi }
+      securityContext: *locked

@@ -27,6 +27,8 @@ services:
       POSTGRES_DB:       tp_microservices
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Written by deploy.sh before each update of production
+      - postgres_backups:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 10s
@@ -54,8 +56,20 @@ services:
     depends_on:
       zookeeper:
         condition: service_healthy
+    # After a restart of both, ZooKeeper remembers the previous Kafka for a few
+    # seconds, and Kafka would stop with "NodeExists". Wait until it is forgotten.
+    command:
+      - bash
+      - -c
+      - |
+        while zookeeper-shell zookeeper:2181 get /brokers/ids/1 2>&1 | grep -q '"port"'; do
+          echo "Waiting: ZooKeeper still knows the previous Kafka"
+          sleep 1
+        done
+        exec /etc/confluent/docker/run
     environment:
       KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_SESSION_TIMEOUT_MS: 6000
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -181,3 +195,4 @@ services:
 
 volumes:
   postgres_data:
+  postgres_backups:
