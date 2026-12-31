@@ -65,7 +65,27 @@ header {
 .header-status {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.deployment-badge {
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.deployment-staging {
+  background: #431c08;
+  color: #fed7aa;
+}
+
+.deployment-production {
+  background: #123524;
+  color: #bbf7d0;
 }
 
 .status-label { color: var(--text-dim); font-size: 11px; }
