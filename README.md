@@ -259,6 +259,12 @@ The images come from Docker Hub. To use images built on this PC, run `make k8s-l
 
 `k8s/base` holds the files shared by both environments; `k8s/staging` and `k8s/production` hold the differences.
 
+### Deploy from the pipeline
+
+After `make k8s-agents` and `make setup` (see below), choose `kubernetes` for `PLATFORM` in **Build with Parameters**. Staging, the approval and production then work as usual, but in the cluster: staging on port 8083, production on port 8084. `docker` stays the default.
+
+A temporary pod runs `k8s/k8s.sh deploy`. Its account (`k8s/agents/deployer.yaml`) can only change the `staging` and `production` namespaces, so Jenkins stores no administrator access to the cluster. Unlike `deploy/deploy.sh`, it does not save the database before an update of production.
+
 ### Temporary Jenkins agents
 
 Jenkins can also run a build in a new pod, deleted at the end. Jenkins must be running:
@@ -268,7 +274,7 @@ make k8s-agents   # create the account of Jenkins in the cluster
 make setup        # restart Jenkins with it
 ```
 
-The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. Its account only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
+The pod is described in `k8s/agents/pod.yaml`. Jenkins runs two at the same time, with 2 GB each. The account of Jenkins only manages the pods of the `jenkins-agents` namespace, which refuses root and privileged pods. `linux-agent` and `docker-agent` stay in place, and the pipeline works without the cluster.
 
 ## Monitoring
 
