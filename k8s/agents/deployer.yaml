@@ -1,0 +1,36 @@
+# The account of the pod that deploys: it can change the applications of staging and
+# production, and nothing else in the cluster. `make k8s-agents` applies this file.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: jenkins-agents
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: staging
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: jenkins-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: production
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: jenkins-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
