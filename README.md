@@ -218,7 +218,21 @@ Both use this same file, each with its own settings, database and network, so th
 ```bash
 export DB_PASSWORD=...           # not in Git; Jenkins takes it from its credentials
 export DOCKER_BRIDGE=127.0.0.1   # only with Docker Desktop (Mac or Windows)
-VERSION=1.0.12 docker compose --env-file deploy/staging.env -f deploy/compose.yml up -d --wait
+VERSION=1.0.12 deploy/deploy.sh staging
+```
+
+The script downloads the images, runs the migrations, waits for the health checks, then runs a quick test (`deploy/smoke.mjs`). It fails if one of them fails. The pipeline uses the same script.
+
+To deploy to production, choose `production` in **Build with Parameters**. After staging, the pipeline waits up to 15 minutes for an approval, then deploys the same images. In production the script also:
+
+- saves the database before the update, and keeps the last five backups;
+- brings back the previous version if the new one fails. The build is still red.
+
+Going back does not undo the changes to the database tables, because orders made since then would be lost. A migration must therefore also work with the previous version. To restore a backup by hand, which **replaces all the data** of production:
+
+```bash
+docker exec shop-production-postgres-1 ls /backups
+docker exec shop-production-postgres-1 pg_restore -U postgres --clean --if-exists --single-transaction -d tp_microservices /backups/NAME.dump
 ```
 
 PostgreSQL keeps the password of its first start: to change it later, change it in the database too.

@@ -12,6 +12,10 @@ def canPublish() {
   return env.BRANCH_NAME == null && currentBuild.currentResult == 'SUCCESS'
 }
 
+def toProduction() {
+  return params.DEPLOY_ENV == 'production' && canPublish()
+}
+
 def notifySlack(String color, String result) {
   if (!env.SLACK_CHANNEL) {
     echo 'Slack is not set up: no message sent'
@@ -302,6 +306,65 @@ pipeline {
         post {
           cleanup { cleanWs() }
         }
+      }
+    }
+
+    // One deployment at a time: the job does not run two builds together.
+    stage('Staging') {
+      when {
+        beforeAgent true
+        expression { canPublish() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 10, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'staging-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh staging'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/staging.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
+      }
+    }
+
+    // Waits without an agent. It is a separate stage so that its time limit never
+    // stops a deployment. No answer or "Abort": production does not change.
+    stage('Approval') {
+      when {
+        beforeInput true
+        expression { toProduction() }
+      }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      input {
+        // Jenkins prepares this text at the start of the build, before TAG exists.
+        message "Deploy version ${params.RELEASE_VERSION}.${env.BUILD_NUMBER} to production? Staging runs it: http://localhost:8081"
+        ok 'Deploy'
+      }
+      steps {
+        echo "Version ${env.TAG} is approved"
+      }
+    }
+
+    // The same images as staging. If they fail, deploy.sh brings back the previous
+    // version and the build is red.
+    stage('Production') {
+      when {
+        beforeAgent true
+        expression { toProduction() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'production-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh production'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/production.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
       }
     }
   }

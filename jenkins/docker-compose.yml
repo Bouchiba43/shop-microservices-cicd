@@ -89,6 +89,8 @@ services:
       JENKINS_WEB_SOCKET: 'true'
       JENKINS_AGENT_NAME: docker-agent
       JENKINS_SECRET: '@/run/agent/secret'
+      # For the deployments: Prometheus reads the services at this address.
+      DOCKER_BRIDGE: ${DOCKER_BRIDGE:-172.17.0.1}
     volumes:
       - docker-agent-secret:/run/agent:ro
       - npm-cache:/home/jenkins/.npm
