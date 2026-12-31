@@ -54,8 +54,22 @@ services:
     depends_on:
       zookeeper:
         condition: service_healthy
+    # After a restart of both, ZooKeeper remembers the previous Kafka for a few
+    # seconds, and Kafka would stop with "NodeExists". Wait until it is forgotten.
+    command:
+      - bash
+      - -c
+      - |
+        while zookeeper-shell zookeeper:2181 get /brokers/ids/1 2>&1 | grep -q '"port"'; do
+          echo "Waiting: ZooKeeper still knows the previous Kafka"
+          sleep 1
+        done
+        exec /etc/confluent/docker/run
     environment:
       KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_SESSION_TIMEOUT_MS: 6000
+      # Without this, Kafka also has only 6 seconds for its first connection.
+      KAFKA_ZOOKEEPER_CONNECTION_TIMEOUT_MS: 18000
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
