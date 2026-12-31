@@ -154,6 +154,11 @@ dashboard:
 slack:
 	@./jenkins/slack.sh
 
+# Creates report.pdf from report/report.md
+.PHONY: report
+report:
+	@./report/build.sh
+
 # Let Jenkins test the branches and pull requests: see jenkins/GITHUB.md
 .PHONY: github
 github:
