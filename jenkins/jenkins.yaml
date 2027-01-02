@@ -110,6 +110,11 @@ credentials:
 unclassified:
   location:
     url: ${JENKINS_URL}
+    # Sender of the emails
+    adminAddress: Jenkins <jenkins@shop.local>
+  mailer:
+    smtpHost: mailpit
+    smtpPort: '1025'
   slackNotifier:
     botUser: true
     tokenCredentialId: slack-token

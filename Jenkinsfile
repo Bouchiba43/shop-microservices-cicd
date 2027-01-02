@@ -12,12 +12,37 @@ def canPublish() {
   return env.BRANCH_NAME == null && currentBuild.currentResult == 'SUCCESS'
 }
 
+def toProduction() {
+  return params.DEPLOY_ENV == 'production' && canPublish()
+}
+
 def notifySlack(String color, String result) {
   if (!env.SLACK_CHANNEL) {
     echo 'Slack is not set up: no message sent'
     return
   }
   slackSend(color: color, message: "${result}: version ${env.TAG} - <${env.BUILD_URL}|${env.JOB_NAME} #${env.BUILD_NUMBER}>")
+}
+
+def notifyEmail(String result) {
+  // Without this, a problem with the mail server would make a green build red.
+  try {
+    mail(
+      to: 'team@shop.local',
+      subject: "${result}: shop ${env.TAG}",
+      body: """\
+Result: ${result}
+Version: ${env.TAG}
+Environment: ${params.DEPLOY_ENV}
+Duration: ${currentBuild.durationString.replace(' and counting', '')}
+
+Build: ${env.BUILD_URL}
+Log: ${env.BUILD_URL}console
+"""
+    )
+  } catch (Exception error) {
+    echo "The email was not sent: ${error.message}"
+  }
 }
 
 pipeline {
@@ -324,11 +349,61 @@ pipeline {
         cleanup { cleanWs() }
       }
     }
+
+    // Waits without an agent. It is a separate stage so that its time limit never
+    // stops a deployment. No answer or "Abort": production does not change.
+    stage('Approval') {
+      when {
+        beforeInput true
+        expression { toProduction() }
+      }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      input {
+        // Jenkins prepares this text at the start of the build, before TAG exists.
+        message "Deploy version ${params.RELEASE_VERSION}.${env.BUILD_NUMBER} to production? Staging runs it: http://localhost:8081"
+        ok 'Deploy'
+      }
+      steps {
+        echo "Version ${env.TAG} is approved"
+      }
+    }
+
+    // The same images as staging. If they fail, deploy.sh brings back the previous
+    // version and the build is red.
+    stage('Production') {
+      when {
+        beforeAgent true
+        expression { toProduction() }
+      }
+      agent { label 'docker' }
+      options { timeout(time: 15, unit: 'MINUTES') }
+      steps {
+        unstash 'source'
+        withCredentials([string(credentialsId: 'production-db-password', variable: 'DB_PASSWORD')]) {
+          sh 'VERSION="$TAG" deploy/deploy.sh production'
+        }
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/production.log', allowEmptyArchive: true }
+        cleanup { cleanWs() }
+      }
+    }
   }
 
   post {
-    success { notifySlack('good', 'Success') }
-    unstable { notifySlack('warning', 'Unstable') }
-    failure { notifySlack('danger', 'Failure') }
+    success {
+      notifySlack('good', 'Success')
+      notifyEmail('Success')
+    }
+    unstable {
+      notifySlack('warning', 'Unstable')
+      notifyEmail('Unstable')
+    }
+    failure {
+      notifySlack('danger', 'Failure')
+      notifyEmail('Failure')
+    }
+    // Also when nobody approves the deployment to production
+    aborted { notifyEmail('Aborted') }
   }
 }
